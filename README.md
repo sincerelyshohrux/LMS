@@ -6,7 +6,8 @@ Full specification: [SPEC.md](SPEC.md).
 **Status:** Phase 1 — backend (auth, users, permissions, branches, audit, activity monitoring)
 and frontend (React admin app + student cabinet) done. Phase 2 (academics: courses, modules,
 lessons, groups, membership, lesson releases, progress, group-level scope) done. Phase 3
-(media: direct-to-storage uploads, lesson video and materials, signed playback) done.
+(media: direct-to-storage uploads, lesson video and materials, signed playback) done. Phase 4
+(assignments: versioned submissions, grading, return for rework, teacher review queue) done.
 
 ## Quick start (Docker)
 
@@ -115,6 +116,7 @@ backend/app/
     branches/   branches
     academics/  courses, modules, lessons, groups, membership, releases, progress, cabinet
     media/      uploads to S3 storage, verification, signed URLs, lesson video and materials
+    assignments/ assignments, versioned submissions, grading, return for rework, review queue
     audit/      audit_logs and login_history (read-only API)
   cli.py      create-owner, sync-permissions, seed, generate-password, init-storage
   worker.py   ARQ worker (daily purge of expired refresh tokens, hourly purge of stale uploads)
@@ -178,3 +180,13 @@ Key decisions:
   membership is active. URLs live 1 h (max 2 h) and carry a `Content-Disposition` with the
   original name. Official MinIO images are no longer published, so Docker uses RustFS; any
   S3-compatible storage works.
+- **Assignments.** An assignment belongs to a group (optionally to one of its course lessons)
+  and takes a file, text or link answer. Staff reach it through the group, so the group's data
+  scope applies. Every submission is a new immutable version (`unique(assignment, student,
+  version)`); only the latest one is graded or returned. A student may send a new version
+  while the latest is not graded and the deadline has not passed (or `allow_late`), and always
+  after the teacher returned it for rework; nothing is accepted after a grade. `is_late` is set
+  by the server. Returning requires feedback. Submission files are `submission_file` uploads
+  that only the student who uploaded them can attach; staff open them only within the group's
+  scope, classmates never. `GET /submissions/pending` is the teacher queue (latest versions
+  waiting for a grade, oldest first). Deadlines are entered and shown in Tashkent time.

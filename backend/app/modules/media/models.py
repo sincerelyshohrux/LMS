@@ -18,6 +18,8 @@ class MediaStatus(StrEnum):
 class MediaPurpose(StrEnum):
     LESSON_VIDEO = "lesson_video"
     LESSON_MATERIAL = "lesson_material"
+    ASSIGNMENT_ATTACHMENT = "assignment_attachment"
+    SUBMISSION_FILE = "submission_file"
 
 
 class MediaFile(UUIDPkMixin, TimestampMixin, Base):
@@ -25,7 +27,11 @@ class MediaFile(UUIDPkMixin, TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("size > 0", name="size_positive"),
         CheckConstraint("status IN ('pending', 'ready', 'failed')", name="status"),
-        CheckConstraint("purpose IN ('lesson_video', 'lesson_material')", name="purpose"),
+        CheckConstraint(
+            "purpose IN ('lesson_video', 'lesson_material', 'assignment_attachment',"
+            " 'submission_file')",
+            name="purpose",
+        ),
         # The cleanup job scans old pending uploads.
         Index("ix_media_files_status_created_at", "status", "created_at"),
     )

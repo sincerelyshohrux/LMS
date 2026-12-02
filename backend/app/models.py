@@ -11,6 +11,12 @@ from app.modules.academics.models import (
     LessonRelease,
 )
 from app.modules.access.models import Permission, Role, RolePermission, UserPermission
+from app.modules.assignments.models import (
+    Assignment,
+    AssignmentAttachment,
+    Submission,
+    SubmissionFile,
+)
 from app.modules.audit.models import AuditLog, LoginHistory
 from app.modules.auth.models import RefreshToken
 from app.modules.branches.models import Branch
@@ -18,6 +24,8 @@ from app.modules.media.models import LessonMaterial, MediaFile
 from app.modules.users.models import User
 
 __all__ = [
+    "Assignment",
+    "AssignmentAttachment",
     "AuditLog",
     "Base",
     "Branch",
@@ -35,6 +43,8 @@ __all__ = [
     "RefreshToken",
     "Role",
     "RolePermission",
+    "Submission",
+    "SubmissionFile",
     "User",
     "UserPermission",
 ]

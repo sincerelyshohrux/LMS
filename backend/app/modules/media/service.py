@@ -20,10 +20,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.config import get_settings
-from app.core.errors import BadRequest, Conflict, NotFound
+from app.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from app.core.permissions import Principal
+from app.core.scope import group_scope_condition
 from app.modules.academics.groups import _active_group_ids, _visible_lesson, assert_student
-from app.modules.academics.models import Lesson, LessonRelease
+from app.modules.academics.models import Group, Lesson, LessonRelease
+from app.modules.assignments.models import (
+    Assignment,
+    AssignmentAttachment,
+    Submission,
+    SubmissionFile,
+)
 from app.modules.media.models import LessonMaterial, MediaFile, MediaPurpose, MediaStatus
 from app.modules.media.schemas import (
     LessonMedia,
@@ -82,6 +89,11 @@ async def create_upload(
     session: AsyncSession, storage: Storage, principal: Principal, data: UploadCreate
 ) -> UploadCreated:
     settings = get_settings()
+    # Students upload only their own submission files; staff need media.upload for the rest.
+    if principal.user.is_student != (data.purpose == "submission_file"):
+        raise Forbidden("PERMISSION_DENIED", "You cannot upload this kind of file")
+    if not principal.user.is_student and not principal.has("media.upload"):
+        raise Forbidden("PERMISSION_DENIED", "Missing permission: media.upload")
     allowed, max_bytes = _rules(data.purpose)
     if data.mime_type not in allowed:
         raise BadRequest(
@@ -252,15 +264,53 @@ def _disposition(kind: str, filename: str) -> str:
 
 
 async def _student_can_see(session: AsyncSession, student_id: uuid.UUID, media: MediaFile) -> bool:
+    if media.uploaded_by == student_id:
+        return True  # own submission files
+    active_groups = _active_group_ids(student_id)
+    if media.purpose == MediaPurpose.ASSIGNMENT_ATTACHMENT:
+        found = await session.scalar(
+            select(Assignment.id)
+            .join(AssignmentAttachment, AssignmentAttachment.assignment_id == Assignment.id)
+            .where(
+                AssignmentAttachment.media_id == media.id, Assignment.group_id.in_(active_groups)
+            )
+            .limit(1)
+        )
+        return found is not None
+    if media.purpose not in (MediaPurpose.LESSON_VIDEO, MediaPurpose.LESSON_MATERIAL):
+        return False
     attached = or_(
         Lesson.video_id == media.id,
         exists().where(LessonMaterial.lesson_id == Lesson.id, LessonMaterial.media_id == media.id),
     )
     released = exists().where(
-        LessonRelease.lesson_id == Lesson.id,
-        LessonRelease.group_id.in_(_active_group_ids(student_id)),
+        LessonRelease.lesson_id == Lesson.id, LessonRelease.group_id.in_(active_groups)
     )
     found = await session.scalar(select(Lesson.id).where(attached, released).limit(1))
+    return found is not None
+
+
+async def _staff_can_see(session: AsyncSession, principal: Principal, media: MediaFile) -> bool:
+    if media.uploaded_by == principal.id:
+        return True
+    if media.purpose in (MediaPurpose.LESSON_VIDEO, MediaPurpose.LESSON_MATERIAL):
+        # Courses are shared by every branch, so course.view covers all lesson media.
+        return principal.has("course.view")
+    if not (principal.has("group.view") or principal.has("submission.grade")):
+        return False
+    # Assignment files and student work follow the group's data scope.
+    stmt = select(Assignment.id).join(Group, Group.id == Assignment.group_id)
+    if media.purpose == MediaPurpose.ASSIGNMENT_ATTACHMENT:
+        stmt = stmt.join(
+            AssignmentAttachment, AssignmentAttachment.assignment_id == Assignment.id
+        ).where(AssignmentAttachment.media_id == media.id)
+    else:
+        stmt = (
+            stmt.join(Submission, Submission.assignment_id == Assignment.id)
+            .join(SubmissionFile, SubmissionFile.submission_id == Submission.id)
+            .where(SubmissionFile.media_id == media.id)
+        )
+    found = await session.scalar(stmt.where(group_scope_condition(principal)).limit(1))
     return found is not None
 
 
@@ -277,8 +327,7 @@ async def signed_url(
     if principal.user.is_student:
         allowed = await _student_can_see(session, principal.id, media)
     else:
-        # Courses are shared by every branch, so course.view covers all lesson media.
-        allowed = media.uploaded_by == principal.id or principal.has("course.view")
+        allowed = await _staff_can_see(session, principal, media)
     if not allowed:
         raise _not_found()
 

@@ -27,7 +27,7 @@ media_router = APIRouter(tags=["media"])
 )
 async def create_upload(
     data: UploadCreate,
-    principal: Principal = Depends(require_permission("media.upload")),
+    principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
     storage: Storage = Depends(get_storage),
 ) -> UploadCreated:
@@ -38,7 +38,7 @@ async def create_upload(
 async def complete_upload(
     media_id: uuid.UUID,
     data: UploadComplete,
-    principal: Principal = Depends(require_permission("media.upload")),
+    principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
     storage: Storage = Depends(get_storage),
 ) -> MediaOut:
@@ -48,7 +48,7 @@ async def complete_upload(
 @media_router.delete("/media/{media_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def abort_upload(
     media_id: uuid.UUID,
-    principal: Principal = Depends(require_permission("media.upload")),
+    principal: Principal = Depends(get_principal),
     session: AsyncSession = Depends(get_session),
     storage: Storage = Depends(get_storage),
 ) -> None:

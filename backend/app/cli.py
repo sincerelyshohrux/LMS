@@ -10,7 +10,7 @@ import asyncio
 import getpass
 import os
 import sys
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -38,6 +38,7 @@ from app.modules.academics.models import (
 from app.modules.access import service as access_service
 from app.modules.access.models import UserType
 from app.modules.access.registry import OWNER_ROLE, STUDENT_ROLE
+from app.modules.assignments.models import Assignment
 from app.modules.branches.models import Branch
 from app.modules.users.models import User
 
@@ -146,8 +147,10 @@ async def cmd_seed() -> None:
             created.append(username)
         await session.commit()
         academics = await _seed_academics(session, branch)
+        assignments = await _seed_assignments(session)
     print(f"Seeded users: {created or 'nothing new'} (password: {DEMO_PASSWORD})")
     print(f"Seeded academics: {academics}")
+    print(f"Seeded assignments: {assignments}")
 
 
 _DEMO_COURSE = {
@@ -206,6 +209,42 @@ async def _seed_academics(session: AsyncSession, branch: Branch) -> str:
         session.add(LessonRelease(group_id=group.id, lesson_id=lesson.id, released_by=teacher.id))
     await session.commit()
     return f"course 'Python Backend' ({len(lessons)} lessons), group PY-1"
+
+
+async def _seed_assignments(session: AsyncSession) -> str:
+    """Two assignments for the demo group: a text answer and a link, one week apart."""
+    group = await session.scalar(select(Group).where(Group.name == "PY-1"))
+    teacher = await session.scalar(select(User).where(User.username == "teacher"))
+    if group is None or teacher is None:
+        return "skipped (demo group missing)"
+    if await session.scalar(select(Assignment.id).where(Assignment.group_id == group.id)):
+        return "nothing new"
+    now = datetime.now(UTC)
+    session.add_all(
+        [
+            Assignment(
+                group_id=group.id,
+                title="O'zgaruvchilar: 5 ta misol",
+                description="Har xil turdagi 5 ta o'zgaruvchi yarating va izoh yozing.",
+                deadline=now + timedelta(days=3),
+                max_score=10,
+                submission_type="text",
+                created_by=teacher.id,
+            ),
+            Assignment(
+                group_id=group.id,
+                title="Sikllar: GitHub repozitoriy",
+                description="FizzBuzz masalasini yechib, repozitoriy havolasini yuboring.",
+                deadline=now + timedelta(days=10),
+                max_score=20,
+                submission_type="link",
+                allow_late=True,
+                created_by=teacher.id,
+            ),
+        ]
+    )
+    await session.commit()
+    return "2 assignments for PY-1"
 
 
 async def cmd_init_storage() -> None:
