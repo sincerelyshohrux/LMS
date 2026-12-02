@@ -12,6 +12,7 @@ from app.core.errors import register_error_handlers
 from app.core.http_security import SecurityHeadersMiddleware
 from app.core.logging import RequestContextMiddleware, configure_logging
 from app.core.redis import close_redis, get_redis
+from app.modules.academics.router import cabinet_router, courses_router, groups_router
 from app.modules.access.router import router as access_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
@@ -26,6 +27,9 @@ OPENAPI_TAGS = [
     {"name": "students", "description": "Student accounts"},
     {"name": "access", "description": "Permissions, roles and per-user overrides"},
     {"name": "branches", "description": "Branches"},
+    {"name": "courses", "description": "Courses, modules and lessons (global)"},
+    {"name": "groups", "description": "Groups, membership, lesson releases and progress"},
+    {"name": "cabinet", "description": "Student cabinet: own groups and released lessons"},
     {"name": "audit", "description": "Audit log and login history (read-only)"},
     {"name": "system", "description": "Health checks"},
 ]
@@ -70,6 +74,9 @@ def create_app() -> FastAPI:
         students_router,
         access_router,
         branches_router,
+        courses_router,
+        groups_router,
+        cabinet_router,
         audit_router,
     ):
         api.include_router(router)

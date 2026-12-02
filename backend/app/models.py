@@ -1,6 +1,15 @@
 """Imports every module's models so SQLAlchemy and Alembic see the full metadata."""
 
 from app.core.db import Base
+from app.modules.academics.models import (
+    Course,
+    CourseModule,
+    Group,
+    GroupStudent,
+    Lesson,
+    LessonProgress,
+    LessonRelease,
+)
 from app.modules.access.models import Permission, Role, RolePermission, UserPermission
 from app.modules.audit.models import AuditLog, LoginHistory
 from app.modules.auth.models import RefreshToken
@@ -11,6 +20,13 @@ __all__ = [
     "AuditLog",
     "Base",
     "Branch",
+    "Course",
+    "CourseModule",
+    "Group",
+    "GroupStudent",
+    "Lesson",
+    "LessonProgress",
+    "LessonRelease",
     "LoginHistory",
     "Permission",
     "RefreshToken",

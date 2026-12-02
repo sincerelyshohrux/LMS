@@ -4,7 +4,9 @@ Closed (invite-only) LMS + operations system for a private learning center.
 Full specification: [SPEC.md](SPEC.md).
 
 **Status:** Phase 1 — backend (auth, users, permissions, branches, audit, activity monitoring)
-and frontend (React admin app + student cabinet) done.
+and frontend (React admin app + student cabinet) done. Phase 2 (academics) — backend done
+(courses, modules, lessons, groups, membership, lesson releases, progress, group-level scope);
+frontend in progress.
 
 ## Quick start (Docker)
 
@@ -97,6 +99,7 @@ backend/app/
     users/      staff and students, activate/deactivate, password reset
     access/     permission registry, role templates, per-user overrides
     branches/   branches
+    academics/  courses, modules, lessons, groups, membership, releases, progress, cabinet
     audit/      audit_logs and login_history (read-only API)
   cli.py      create-owner, sync-permissions, seed, generate-password
   worker.py   ARQ worker (daily purge of expired refresh tokens)
@@ -129,8 +132,22 @@ Key decisions:
   device) and actions of everyone in their scope, plus a per-staff summary
   (`GET /activity/staff?days=`). Owner activity is visible only to owners.
 - **Data scope** comes from `roles.data_scope` (`all` / `branch` / `own_groups` / `self`).
-  Out-of-scope objects return 404. `own_groups` currently sees no users; it is completed in
-  Phase 2 when groups exist.
+  Out-of-scope objects return 404. `own_groups` (teachers) sees the groups they teach and the
+  students with a current (active or frozen) membership in those groups.
+- **Academics.** Courses are global; groups belong to a branch, and a student can only join a
+  group of their own branch. Course/module/lesson positions use deferred unique constraints so
+  `PUT .../order` can reorder in one transaction. Teachers edit lessons (`lesson.manage`) but do
+  not create courses (`course.manage`). A released lesson cannot be deleted.
+- **Membership** history is never deleted: leaving sets `status = left` + `left_at`, rejoining
+  adds a new row (partial unique index: one current membership per group and student).
+- **Student cabinet** (`/me/groups`, `/me/lessons/{id}`) shows only lessons released to groups
+  where the membership is `active`; frozen or left students lose access. Lesson content is
+  Markdown and must be rendered sanitized (no raw HTML).
+- **Planned pace.** `GET /groups/{id}/progress` returns `expected` = scheduled sessions held so
+  far (local Asia/Tashkent time, capped by the course length), next to `released`.
+- **Open questions, defaults applied:** a teacher with planned/active groups cannot be
+  deactivated (`TEACHER_HAS_OPEN_GROUPS`); a group has exactly one teacher; a user with current
+  groups cannot be moved to another branch (`USER_HAS_OPEN_GROUPS`).
 - **Audit.** State-changing services write `audit_logs` in the same transaction. Changes are
   built from allow-listed fields and scrubbed of anything secret-looking. A DB trigger rejects
   `UPDATE`/`DELETE` on `audit_logs` and `login_history`.

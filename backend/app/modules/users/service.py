@@ -19,6 +19,12 @@ from app.core.scope import (
     user_scope_condition,
 )
 from app.core.security import generate_password, hash_password, validate_password_policy
+from app.modules.academics.models import (
+    OPEN_GROUP_STATUSES,
+    Group,
+    GroupStudent,
+    MembershipStatus,
+)
 from app.modules.access import service as access_service
 from app.modules.access.models import UserType
 from app.modules.access.registry import STUDENT_ROLE
@@ -66,7 +72,11 @@ async def get_staff_in_scope(
     session: AsyncSession, principal: Principal, user_id: uuid.UUID
 ) -> User:
     user = await session.get(User, user_id)
-    if user is None or user.user_type not in STAFF_TYPES or not can_access_user(principal, user):
+    if (
+        user is None
+        or user.user_type not in STAFF_TYPES
+        or not await can_access_user(session, principal, user)
+    ):
         raise NotFound("STAFF_NOT_FOUND", "Staff member not found")
     return user
 
@@ -75,7 +85,7 @@ async def get_student_in_scope(
     session: AsyncSession, principal: Principal, user_id: uuid.UUID
 ) -> User:
     user = await session.get(User, user_id)
-    if user is None or not user.is_student or not can_access_user(principal, user):
+    if user is None or not user.is_student or not await can_access_user(session, principal, user):
         raise NotFound("STUDENT_NOT_FOUND", "Student not found")
     return user
 
@@ -178,6 +188,19 @@ async def _commit_unique(session: AsyncSession) -> None:
         if "uq_users_username" in message:
             raise Conflict("USERNAME_TAKEN", "Already used by another account") from exc
         raise
+
+
+async def _has_open_groups(session: AsyncSession, user: User) -> bool:
+    """Teacher of a planned/active group, or a current member of any group."""
+    if user.is_student:
+        stmt = select(GroupStudent.id).where(
+            GroupStudent.student_id == user.id, GroupStudent.status != MembershipStatus.LEFT
+        )
+    else:
+        stmt = select(Group.id).where(
+            Group.teacher_id == user.id, Group.status.in_(OPEN_GROUP_STATUSES)
+        )
+    return await session.scalar(stmt.limit(1)) is not None
 
 
 async def _revoke_sessions(session: AsyncSession, user: User) -> None:
@@ -296,6 +319,9 @@ async def _apply_common_update(
         if user.is_owner:
             raise BadRequest("OWNER_HAS_NO_BRANCH", "Owners are not bound to a branch")
         await _assert_branch_usable(session, principal, data.branch_id)
+        # Groups belong to a branch; moving someone would leave them in a foreign group.
+        if await _has_open_groups(session, user):
+            raise Conflict("USER_HAS_OPEN_GROUPS", "Remove the user from their groups first")
         user.branch_id = data.branch_id
 
 
@@ -382,6 +408,9 @@ async def set_active(session: AsyncSession, principal: Principal, user: User, ac
         await access_service.assert_can_manage_user(session, principal, user)
     if not active and user.is_owner:
         await _assert_not_last_owner(session, user)
+    # SPEC open question 3 (default): reassign a teacher's groups before deactivating them.
+    if not active and not user.is_student and await _has_open_groups(session, user):
+        raise Conflict("TEACHER_HAS_OPEN_GROUPS", "Reassign this teacher's groups first")
     user.is_active = active
     if not active:
         await _revoke_sessions(session, user)

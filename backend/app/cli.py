@@ -10,9 +10,11 @@ import asyncio
 import getpass
 import os
 import sys
+from datetime import date, timedelta
 
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker
@@ -23,6 +25,15 @@ from app.core.security import (
     hash_password,
     normalize_phone,
     validate_password_policy,
+)
+from app.modules.academics.models import (
+    Course,
+    CourseModule,
+    Group,
+    GroupStatus,
+    GroupStudent,
+    Lesson,
+    LessonRelease,
 )
 from app.modules.access import service as access_service
 from app.modules.access.models import UserType
@@ -134,7 +145,67 @@ async def cmd_seed() -> None:
             )
             created.append(username)
         await session.commit()
+        academics = await _seed_academics(session, branch)
     print(f"Seeded users: {created or 'nothing new'} (password: {DEMO_PASSWORD})")
+    print(f"Seeded academics: {academics}")
+
+
+_DEMO_COURSE = {
+    "Python asoslari": ["O'zgaruvchilar va turlar", "Shartlar va sikllar", "Funksiyalar"],
+    "Web backend": ["HTTP va REST", "FastAPI bilan birinchi API", "Ma'lumotlar bazasi"],
+}
+
+
+async def _seed_academics(session: AsyncSession, branch: Branch) -> str:
+    """A course with lessons and one active group taught by the demo teacher."""
+    if await session.scalar(select(Course.id).where(Course.title == "Python Backend")):
+        return "nothing new"
+    teacher = await session.scalar(select(User).where(User.username == "teacher"))
+    student = await session.scalar(select(User).where(User.username == "student"))
+    if teacher is None or student is None:
+        return "skipped (demo users missing)"
+
+    course = Course(
+        title="Python Backend", description="Noldan backend dasturchigacha", duration_months=6
+    )
+    session.add(course)
+    await session.flush()
+    lessons: list[Lesson] = []
+    for m_pos, (module_title, titles) in enumerate(_DEMO_COURSE.items(), start=1):
+        module = CourseModule(course_id=course.id, title=module_title, position=m_pos)
+        session.add(module)
+        await session.flush()
+        for l_pos, title in enumerate(titles, start=1):
+            lesson = Lesson(
+                module_id=module.id,
+                title=title,
+                position=l_pos,
+                content=f"# {title}\n\nDars matni shu yerda bo'ladi.",
+            )
+            session.add(lesson)
+            lessons.append(lesson)
+    await session.flush()
+
+    group = Group(
+        name="PY-1",
+        course_id=course.id,
+        teacher_id=teacher.id,
+        branch_id=branch.id,
+        schedule=[
+            {"weekday": 1, "start_time": "14:00", "duration_minutes": 90},
+            {"weekday": 3, "start_time": "14:00", "duration_minutes": 90},
+            {"weekday": 5, "start_time": "14:00", "duration_minutes": 90},
+        ],
+        start_date=date.today() - timedelta(days=14),
+        status=GroupStatus.ACTIVE.value,
+    )
+    session.add(group)
+    await session.flush()
+    session.add(GroupStudent(group_id=group.id, student_id=student.id))
+    for lesson in lessons[:2]:
+        session.add(LessonRelease(group_id=group.id, lesson_id=lesson.id, released_by=teacher.id))
+    await session.commit()
+    return f"course 'Python Backend' ({len(lessons)} lessons), group PY-1"
 
 
 def main(argv: list[str] | None = None) -> None:
