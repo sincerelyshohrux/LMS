@@ -1,0 +1,66 @@
+# Local development stack. Frontend service is added in the frontend part of Phase 1.
+name: lms
+
+x-backend-env: &backend-env
+  ENV: local
+  DATABASE_URL: postgresql+asyncpg://lms:lms@postgres:5432/lms
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:-local-dev-secret-change-me-0123456789}
+  REFRESH_COOKIE_SECURE: "false"  # local http only; must be true in production
+  CORS_ORIGINS: '["http://localhost:5173"]'
+  S3_ENDPOINT_URL: http://minio:9000
+  S3_PUBLIC_ENDPOINT_URL: http://localhost:9000
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: lms
+      POSTGRES_PASSWORD: lms
+      POSTGRES_DB: lms
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lms -d lms"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+  api:
+    build: ./backend
+    environment: *backend-env
+    ports: ["8000:8000"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    volumes: ["./backend/app:/app/app", "./backend/alembic:/app/alembic"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  worker:
+    build: ./backend
+    environment:
+      <<: *backend-env
+      RUN_MIGRATIONS: "false"
+    command: ["arq", "app.worker.WorkerSettings"]
+    depends_on:
+      api: {condition: service_started}
+
+volumes:
+  pgdata:
+  miniodata:

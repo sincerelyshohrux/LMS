@@ -1,0 +1,21 @@
+"""Imports every module's models so SQLAlchemy and Alembic see the full metadata."""
+
+from app.core.db import Base
+from app.modules.access.models import Permission, Role, RolePermission, UserPermission
+from app.modules.audit.models import AuditLog, LoginHistory
+from app.modules.auth.models import RefreshToken
+from app.modules.branches.models import Branch
+from app.modules.users.models import User
+
+__all__ = [
+    "AuditLog",
+    "Base",
+    "Branch",
+    "LoginHistory",
+    "Permission",
+    "RefreshToken",
+    "Role",
+    "RolePermission",
+    "User",
+    "UserPermission",
+]
