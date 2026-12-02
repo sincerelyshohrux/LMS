@@ -1,4 +1,4 @@
-# Local development stack. Frontend service is added in the frontend part of Phase 1.
+# Local development stack: Postgres, Redis, MinIO, API, worker and the Vite frontend.
 name: lms
 
 x-backend-env: &backend-env
@@ -61,6 +61,19 @@ services:
     depends_on:
       api: {condition: service_started}
 
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    # Dependencies live in a named volume so host node_modules (macOS binaries) are not used.
+    command: ["sh", "-c", "npm ci && npm run dev -- --host 0.0.0.0"]
+    environment:
+      VITE_API_PROXY: http://api:8000
+    ports: ["127.0.0.1:5173:5173"]
+    volumes: ["./frontend:/app", "frontend_node_modules:/app/node_modules"]
+    depends_on:
+      api: {condition: service_started}
+
 volumes:
+  frontend_node_modules:
   pgdata:
   miniodata:

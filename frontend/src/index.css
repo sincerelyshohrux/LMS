@@ -1,0 +1,184 @@
+@import 'tailwindcss';
+
+@custom-variant light (&:where(.light, .light *));
+
+/* Design tokens. Dark is the default theme; `.light` on <html> switches. */
+:root {
+  /* Dark (default). Source palette: canvas #10121A, surface #191C28, raised #222636,
+     text #F1F3FA, muted #ABB3C6, primary #AE9AFF, accent #79D8EB. */
+  --bg: 228 24% 8%;
+  --bg-elevated: 228 23% 10%;
+  --surface: 229 23% 13%;
+  --surface-2: 228 23% 17%;
+  --border: 228 18% 24%;
+  --text: 227 47% 96%;
+  --text-muted: 222 19% 72%;
+  /* Light violet needs dark ink on top for WCAG AA (white on #AE9AFF is ~2.3:1). */
+  --primary: 252 100% 80%;
+  --primary-strong: 256 85% 72%;
+  --primary-fg: 228 24% 8%;
+  --accent: 190 74% 70%;
+  --success: 152 55% 58%;
+  --warning: 38 92% 64%;
+  --danger: 355 90% 72%;
+  --ring: 252 100% 80%;
+  --glow: 252 100% 75%;
+  color-scheme: dark;
+}
+
+:root.light {
+  --bg: 225 40% 97%;
+  --bg-elevated: 0 0% 100%;
+  --surface: 0 0% 100%;
+  --surface-2: 225 33% 95%;
+  --border: 225 20% 87%;
+  --text: 228 30% 12%;
+  --text-muted: 225 12% 38%;
+  --primary: 256 62% 50%;
+  --primary-strong: 256 70% 44%;
+  --primary-fg: 0 0% 100%;
+  --accent: 192 85% 30%;
+  --success: 152 64% 28%;
+  --warning: 32 92% 34%;
+  --danger: 352 72% 44%;
+  --ring: 256 62% 50%;
+  --glow: 256 62% 60%;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: hsl(var(--bg));
+  --color-bg-elevated: hsl(var(--bg-elevated));
+  --color-surface: hsl(var(--surface));
+  --color-surface-2: hsl(var(--surface-2));
+  --color-border: hsl(var(--border));
+  --color-text: hsl(var(--text));
+  --color-muted: hsl(var(--text-muted));
+  --color-primary: hsl(var(--primary));
+  --color-primary-fg: hsl(var(--primary-fg));
+  --color-primary-strong: hsl(var(--primary-strong));
+  --color-accent: hsl(var(--accent));
+  --color-success: hsl(var(--success));
+  --color-warning: hsl(var(--warning));
+  --color-danger: hsl(var(--danger));
+  --color-ring: hsl(var(--ring));
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, sans-serif;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    background: hsl(var(--bg));
+    color: hsl(var(--text));
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  .tabular,
+  time,
+  td {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.35);
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Frosted glass surface used by cards, sidebar and dialogs. */
+  .glass {
+    background: hsl(var(--surface) / 0.72);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid hsl(var(--border) / 0.8);
+  }
+  /* Solid panel for inputs, tables and long text (glass is for heroes and overlays). */
+  .panel {
+    background: hsl(var(--surface));
+    border: 1px solid hsl(var(--border) / 0.9);
+  }
+  .gradient-text {
+    background: linear-gradient(110deg, hsl(var(--primary)), hsl(var(--accent)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Ambient aurora background behind the app shell. */
+  .aurora {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(40rem 28rem at 10% -10%, hsl(var(--primary) / 0.18), transparent 60%),
+      radial-gradient(36rem 26rem at 110% 10%, hsl(var(--accent) / 0.14), transparent 60%),
+      radial-gradient(30rem 24rem at 50% 120%, hsl(var(--primary) / 0.1), transparent 60%);
+  }
+  .grid-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(hsl(var(--border) / 0.25) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.25) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at 50% 0%, black 20%, transparent 70%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: 200% center;
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}

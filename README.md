@@ -3,13 +3,16 @@
 Closed (invite-only) LMS + operations system for a private learning center.
 Full specification: [SPEC.md](SPEC.md).
 
-**Status:** Phase 1 — backend done (auth, users, permissions, audit). Frontend pending.
+**Status:** Phase 1 — backend (auth, users, permissions, branches, audit, activity monitoring)
+and frontend (React admin app + student cabinet) done.
 
 ## Quick start (Docker)
 
 ```bash
-docker compose up -d --build postgres redis api worker
+docker compose up -d --build
 ```
+
+- App: http://localhost:5173 (Vite dev server; proxies `/api` to the API container)
 
 The API container runs `alembic upgrade head` and `python -m app.cli sync-permissions` on start.
 
@@ -27,6 +30,21 @@ Demo data for local development (owner / admin / teacher / student, password `de
 ```bash
 docker compose exec api python -m app.cli seed
 ```
+
+## Frontend without Docker
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, proxies /api to http://localhost:8000
+npm run build      # type-check + production build
+```
+
+Stack: React 19, TypeScript, Vite, TanStack Query, react-router, Tailwind 4, radix-ui, motion,
+React Three Fiber (3D scenes are lazy-loaded in their own chunk and fall back to CSS when WebGL
+is unavailable or motion is reduced). The access token is kept in memory only; the session is
+restored on reload from the httpOnly refresh cookie. The full frontend brief is in
+[docs/FRONTEND_PROMPT.md](docs/FRONTEND_PROMPT.md).
 
 ## Running the backend without Docker
 
@@ -103,6 +121,13 @@ Key decisions:
   they hold and data scopes no wider than their own, cannot manage themselves, cannot manage
   users with more permissions, and nobody but an owner can touch an owner. The last active
   owner cannot be deactivated (row-locked check).
+- **Branches.** Several branches are supported. Only center-wide users (`data_scope = all`)
+  with `branch.manage` — the Owner and the **Head Administrator** role — can create, edit or
+  deactivate branches; a branch-scoped Administrator cannot, even if granted `branch.manage`.
+  Deactivating a branch ends all sessions of its users and blocks their logins.
+- **Activity monitoring.** Admins with `audit.view` see logins (success, failure reason, IP,
+  device) and actions of everyone in their scope, plus a per-staff summary
+  (`GET /activity/staff?days=`). Owner activity is visible only to owners.
 - **Data scope** comes from `roles.data_scope` (`all` / `branch` / `own_groups` / `self`).
   Out-of-scope objects return 404. `own_groups` currently sees no users; it is completed in
   Phase 2 when groups exist.
