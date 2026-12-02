@@ -28,7 +28,7 @@ export function MenuItem({
   return (
     <DropdownMenu.Item
       className={cn(
-        'flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none select-none data-[highlighted]:bg-surface-2 [&_svg]:size-4 [&_svg]:text-muted',
+        'flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[highlighted]:bg-surface-2 [&_svg]:size-4 [&_svg]:text-muted',
         danger && 'text-danger [&_svg]:text-danger',
         className,
       )}

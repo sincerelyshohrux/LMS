@@ -21,6 +21,17 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input aria-describedby={describedBy} className={cn(fieldBase, className)} {...props} />
 }
 
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  const { describedBy } = useContext(FieldContext)
+  return (
+    <textarea
+      aria-describedby={describedBy}
+      className={cn(fieldBase, 'h-auto min-h-24 resize-y py-2 leading-relaxed', className)}
+      {...props}
+    />
+  )
+}
+
 export function Select({ className, children, ...props }: ComponentProps<'select'>) {
   const { describedBy } = useContext(FieldContext)
   return (

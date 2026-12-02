@@ -148,3 +148,176 @@ export interface StaffActivity {
   actions: number
   last_action_at: string | null
 }
+
+// ---------------------------------------------------------------------------
+// Academics (backend/app/modules/academics/schemas.py)
+// ---------------------------------------------------------------------------
+
+export type GroupStatus = 'planned' | 'active' | 'finished' | 'archived'
+export type MembershipStatus = 'active' | 'frozen' | 'left'
+
+export interface Course {
+  id: UUID
+  title: string
+  description: string | null
+  duration_months: number | null
+  is_active: boolean
+  created_at: string
+  modules_count: number
+  lessons_count: number
+  groups_count: number
+}
+
+export interface LessonBrief {
+  id: UUID
+  title: string
+  position: number
+}
+
+export interface CourseModule {
+  id: UUID
+  title: string
+  position: number
+  lessons: LessonBrief[]
+}
+
+export interface CourseDetail extends Course {
+  modules: CourseModule[]
+}
+
+export interface Lesson {
+  id: UUID
+  module_id: UUID
+  title: string
+  content: string
+  position: number
+  updated_at: string
+}
+
+export interface ScheduleSlot {
+  weekday: number // ISO: 1 = Monday
+  start_time: string // "HH:MM" local Tashkent time
+  duration_minutes: number
+}
+
+export interface PersonBrief {
+  id: UUID
+  full_name: string
+}
+
+export interface CourseBrief {
+  id: UUID
+  title: string
+}
+
+export interface Group {
+  id: UUID
+  name: string
+  branch_id: UUID
+  course: CourseBrief
+  teacher: PersonBrief
+  schedule: ScheduleSlot[]
+  start_date: string
+  end_date: string | null
+  status: GroupStatus
+  students_count: number
+  released_count: number
+  lessons_total: number
+  created_at: string
+}
+
+export interface Member {
+  id: UUID
+  student: PersonBrief
+  status: MembershipStatus
+  joined_at: string
+  left_at: string | null
+}
+
+export interface GroupLesson {
+  id: UUID
+  module_id: UUID
+  module_title: string
+  title: string
+  released_at: string | null
+}
+
+export interface StudentProgress {
+  student: PersonBrief
+  status: MembershipStatus
+  completed: number
+  percent: number
+}
+
+export interface GroupProgress {
+  released: number
+  lessons_total: number
+  expected: number
+  students: StudentProgress[]
+}
+
+export interface MyGroup {
+  id: UUID
+  name: string
+  course: CourseBrief
+  teacher: PersonBrief
+  schedule: ScheduleSlot[]
+  group_status: GroupStatus
+  membership_status: MembershipStatus
+  released: number
+  completed: number
+}
+
+export interface MyLessonBrief {
+  id: UUID
+  module_title: string
+  title: string
+  released_at: string
+  completed: boolean
+}
+
+export interface MyLesson {
+  id: UUID
+  module_title: string
+  title: string
+  content: string
+  completed: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Media (Phase 3)
+// ---------------------------------------------------------------------------
+
+export type MediaPurpose = 'lesson_video' | 'lesson_material'
+
+export interface MediaFile {
+  id: UUID
+  original_name: string
+  mime_type: string
+  size: number
+  purpose: MediaPurpose
+  status: 'pending' | 'ready' | 'failed'
+  created_at: string
+}
+
+export interface UploadCreated {
+  media: MediaFile
+  upload: {
+    method: 'put' | 'multipart'
+    url: string | null
+    headers: Record<string, string>
+    part_size: number | null
+    parts: { part_number: number; url: string }[]
+    expires_at: string
+  }
+}
+
+export interface LessonMedia {
+  video: MediaFile | null
+  materials: MediaFile[]
+}
+
+export interface SignedUrl {
+  url: string
+  expires_at: string
+}

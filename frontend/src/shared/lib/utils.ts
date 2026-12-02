@@ -48,3 +48,29 @@ export function initials(name: string): string {
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
+
+/** A calendar date ("2026-11-02") shown as dd.mm.yyyy; no timezone shift for DATE values. */
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return '—'
+  const [y, m, d] = value.slice(0, 10).split('-')
+  return y && m && d ? `${d}.${m}.${y}` : value
+}
+
+/** Today's calendar date in Tashkent as yyyy-mm-dd. */
+export function todayTashkent(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date())
+}
+
+/** "1.4 MB", "820 KB": binary units, Uzbek-friendly short labels. */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  const shown = value >= 10 ? Math.round(value) : Number(value.toFixed(1))
+  return `${shown} ${units[unit]}`
+}

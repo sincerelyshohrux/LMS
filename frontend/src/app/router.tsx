@@ -43,6 +43,36 @@ const ActivityPage = lazy(() =>
     default: m.ActivityPage,
   })),
 );
+const CoursesPage = lazy(() =>
+  import("@/features/courses/CoursesPage").then((m) => ({
+    default: m.CoursesPage,
+  })),
+);
+const CourseEditorPage = lazy(() =>
+  import("@/features/courses/CourseEditorPage").then((m) => ({
+    default: m.CourseEditorPage,
+  })),
+);
+const GroupsPage = lazy(() =>
+  import("@/features/groups/GroupsPage").then((m) => ({
+    default: m.GroupsPage,
+  })),
+);
+const GroupDetailPage = lazy(() =>
+  import("@/features/groups/GroupDetailPage").then((m) => ({
+    default: m.GroupDetailPage,
+  })),
+);
+const StudentGroupPage = lazy(() =>
+  import("@/features/cabinet/StudentGroupPage").then((m) => ({
+    default: m.StudentGroupPage,
+  })),
+);
+const StudentLessonPage = lazy(() =>
+  import("@/features/cabinet/StudentLessonPage").then((m) => ({
+    default: m.StudentLessonPage,
+  })),
+);
 const CabinetPage = lazy(() =>
   import("@/features/cabinet/CabinetPage").then((m) => ({
     default: m.CabinetPage,
@@ -113,6 +143,22 @@ export const router = createBrowserRouter([
                     element: page(RolesPage, {}, "role.view"),
                   },
                   {
+                    path: "courses",
+                    element: page(CoursesPage, {}, "course.view"),
+                  },
+                  {
+                    path: "courses/:courseId",
+                    element: page(CourseEditorPage, {}, "course.view"),
+                  },
+                  {
+                    path: "groups",
+                    element: page(GroupsPage, {}, "group.view"),
+                  },
+                  {
+                    path: "groups/:groupId",
+                    element: page(GroupDetailPage, {}, "group.view"),
+                  },
+                  {
                     path: "activity",
                     element: page(ActivityPage, {}, "audit.view"),
                   },
@@ -122,7 +168,17 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireStudent />,
-            children: [{ path: "cabinet", element: page(CabinetPage, {}) }],
+            children: [
+              { path: "cabinet", element: page(CabinetPage, {}) },
+              {
+                path: "cabinet/groups/:groupId",
+                element: page(StudentGroupPage, {}),
+              },
+              {
+                path: "cabinet/lessons/:lessonId",
+                element: page(StudentLessonPage, {}),
+              },
+            ],
           },
         ],
       },

@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookOpen,
   Building2,
   ChevronDown,
   GraduationCap,
@@ -10,6 +11,7 @@ import {
   MonitorSmartphone,
   ShieldCheck,
   Users,
+  UsersRound,
   X,
 } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -40,6 +42,8 @@ function useNavItems(): NavItem[] {
     { to: '/', label: t('nav.dashboard'), icon: LayoutDashboard },
     { to: '/staff', label: t('nav.staff'), icon: Users, permission: 'staff.view' },
     { to: '/students', label: t('nav.students'), icon: GraduationCap, permission: 'student.view' },
+    { to: '/courses', label: t('nav.courses'), icon: BookOpen, permission: 'course.view' },
+    { to: '/groups', label: t('nav.groups'), icon: UsersRound, permission: 'group.view' },
     { to: '/branches', label: t('nav.branches'), icon: Building2, permission: 'branch.view' },
     { to: '/roles', label: t('nav.roles'), icon: ShieldCheck, permission: 'role.view' },
     { to: '/activity', label: t('nav.activity'), icon: Activity, permission: 'audit.view' },
