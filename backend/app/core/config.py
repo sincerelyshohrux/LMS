@@ -35,10 +35,39 @@ class Settings(BaseSettings):
 
     permission_cache_ttl_seconds: int = 300
 
+    # Object storage (S3 API). Files never touch the API disk or the database.
+    # The API talks to S3_ENDPOINT_URL; browsers get presigned URLs for S3_PUBLIC_ENDPOINT_URL.
+    s3_endpoint_url: str = "http://localhost:9000"
+    s3_public_endpoint_url: str = "http://localhost:9000"
+    s3_access_key: str = "lms-local"
+    s3_secret_key: SecretStr = SecretStr("lms-local-secret")
+    s3_region: str = "us-east-1"
+    s3_bucket: str = "lms-media"
+
+    media_upload_url_ttl_seconds: int = Field(default=3 * 3600, ge=300, le=12 * 3600)
+    media_download_url_ttl_seconds: int = Field(default=3600, ge=60, le=2 * 3600)
+    media_multipart_threshold_bytes: int = 100 * 1024 * 1024
+    media_part_size_bytes: int = Field(default=16 * 1024 * 1024, ge=5 * 1024 * 1024)
+    media_pending_ttl_hours: int = 24
+    media_video_max_bytes: int = 2 * 1024**3
+    media_material_max_bytes: int = 50 * 1024**2
+    media_video_types: list[str] = ["video/mp4", "video/webm"]
+    media_material_types: list[str] = [
+        "application/pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/zip",
+        "image/png",
+        "image/jpeg",
+    ]
+
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
         if self.env == "production" and not self.refresh_cookie_secure:
             raise ValueError("REFRESH_COOKIE_SECURE must be true in production")
+        if self.env == "production" and self.s3_secret_key.get_secret_value() == "lms-local-secret":
+            raise ValueError("S3_SECRET_KEY must be set in production")
         return self
 
 

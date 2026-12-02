@@ -208,6 +208,14 @@ async def _seed_academics(session: AsyncSession, branch: Branch) -> str:
     return f"course 'Python Backend' ({len(lessons)} lessons), group PY-1"
 
 
+async def cmd_init_storage() -> None:
+    from app.modules.media.storage import get_storage
+
+    settings = get_settings()
+    await get_storage().ensure_bucket(settings.cors_origins)
+    print(f"Bucket '{settings.s3_bucket}' ready (CORS: {', '.join(settings.cors_origins)})")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -217,6 +225,7 @@ def main(argv: list[str] | None = None) -> None:
     owner.add_argument("--username")
     owner.add_argument("--phone")
     sub.add_parser("seed", help="Create demo data (not in production)")
+    sub.add_parser("init-storage", help="Create the media bucket and its CORS rules")
     sub.add_parser("generate-password", help="Print a strong human-readable password")
     args = parser.parse_args(argv)
 
@@ -228,6 +237,8 @@ def main(argv: list[str] | None = None) -> None:
                 await cmd_create_owner(args.full_name, args.username, args.phone)
             elif args.command == "seed":
                 await cmd_seed()
+            elif args.command == "init-storage":
+                await cmd_init_storage()
             elif args.command == "generate-password":
                 print(generate_password())
         finally:

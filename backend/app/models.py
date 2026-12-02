@@ -14,6 +14,7 @@ from app.modules.access.models import Permission, Role, RolePermission, UserPerm
 from app.modules.audit.models import AuditLog, LoginHistory
 from app.modules.auth.models import RefreshToken
 from app.modules.branches.models import Branch
+from app.modules.media.models import LessonMaterial, MediaFile
 from app.modules.users.models import User
 
 __all__ = [
@@ -25,9 +26,11 @@ __all__ = [
     "Group",
     "GroupStudent",
     "Lesson",
+    "LessonMaterial",
     "LessonProgress",
     "LessonRelease",
     "LoginHistory",
+    "MediaFile",
     "Permission",
     "RefreshToken",
     "Role",

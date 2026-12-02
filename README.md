@@ -4,9 +4,9 @@ Closed (invite-only) LMS + operations system for a private learning center.
 Full specification: [SPEC.md](SPEC.md).
 
 **Status:** Phase 1 — backend (auth, users, permissions, branches, audit, activity monitoring)
-and frontend (React admin app + student cabinet) done. Phase 2 (academics) — backend done
-(courses, modules, lessons, groups, membership, lesson releases, progress, group-level scope);
-frontend in progress.
+and frontend (React admin app + student cabinet) done. Phase 2 (academics: courses, modules,
+lessons, groups, membership, lesson releases, progress, group-level scope) done. Phase 3
+(media: direct-to-storage uploads, lesson video and materials, signed playback) done.
 
 ## Quick start (Docker)
 
@@ -19,6 +19,9 @@ docker compose up -d --build
 The API container runs `alembic upgrade head` and `python -m app.cli sync-permissions` on start.
 
 - API: http://localhost:8000/api/v1
+- Object storage (S3 API): http://localhost:9000, console http://localhost:9001
+  (`lms-local` / `lms-local-secret`). The API creates the `lms-media` bucket and its CORS
+  rules on start (`python -m app.cli init-storage`).
 - Swagger: http://localhost:8000/docs (click **Authorize** and paste an access token)
 
 Create the first owner (password is prompted, never passed as an argument):
@@ -66,7 +69,8 @@ cd backend
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 ```
 
-Tests use **testcontainers**: Docker must be running. They start real PostgreSQL 16 and Redis 7.
+Tests use **testcontainers**: Docker must be running. They start real PostgreSQL 16, Redis 7 and
+RustFS (S3 storage).
 
 ## Environment variables
 
@@ -85,6 +89,16 @@ Tests use **testcontainers**: Docker must be running. They start real PostgreSQL
 | `LOGIN_RATE_PER_IP_PER_MINUTE` / `LOGIN_RATE_PER_IDENTIFIER_PER_MINUTE` | `20` / `10` | Redis fixed window |
 | `PERMISSION_CACHE_TTL_SECONDS` | `300` | |
 | `LOG_LEVEL` | `INFO` | |
+| `S3_ENDPOINT_URL` | `http://localhost:9000` | storage address the API uses (`http://storage:9000` in Docker) |
+| `S3_PUBLIC_ENDPOINT_URL` | `http://localhost:9000` | address in presigned URLs; must be reachable by browsers |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | local dev values | the secret must be set in production |
+| `S3_BUCKET` / `S3_REGION` | `lms-media` / `us-east-1` | |
+| `MEDIA_UPLOAD_URL_TTL_SECONDS` | `10800` | presigned PUT lifetime (5 min – 12 h) |
+| `MEDIA_DOWNLOAD_URL_TTL_SECONDS` | `3600` | signed GET lifetime (1 min – 2 h) |
+| `MEDIA_MULTIPART_THRESHOLD_BYTES` / `MEDIA_PART_SIZE_BYTES` | 100 MB / 16 MB | multipart above the threshold |
+| `MEDIA_VIDEO_MAX_BYTES` / `MEDIA_MATERIAL_MAX_BYTES` | 2 GB / 50 MB | |
+| `MEDIA_VIDEO_TYPES` / `MEDIA_MATERIAL_TYPES` | mp4, webm / pdf, docx, xlsx, pptx, zip, png, jpg | JSON lists of MIME types |
+| `MEDIA_PENDING_TTL_HOURS` | `24` | unfinished uploads are purged after this |
 
 ## Architecture notes
 
@@ -100,9 +114,10 @@ backend/app/
     access/     permission registry, role templates, per-user overrides
     branches/   branches
     academics/  courses, modules, lessons, groups, membership, releases, progress, cabinet
+    media/      uploads to S3 storage, verification, signed URLs, lesson video and materials
     audit/      audit_logs and login_history (read-only API)
-  cli.py      create-owner, sync-permissions, seed, generate-password
-  worker.py   ARQ worker (daily purge of expired refresh tokens)
+  cli.py      create-owner, sync-permissions, seed, generate-password, init-storage
+  worker.py   ARQ worker (daily purge of expired refresh tokens, hourly purge of stale uploads)
 ```
 
 Key decisions:
@@ -153,3 +168,13 @@ Key decisions:
   `UPDATE`/`DELETE` on `audit_logs` and `login_history`.
 - **Errors** always use `{"error": {"code", "message", "details"}}`, including 422 validation
   errors (submitted values are never echoed back) and 500s.
+- **Media.** Files never pass through the API or the database. `POST /media/uploads` registers
+  a `pending` file and returns a presigned PUT (or, above 100 MB, one presigned URL per
+  multipart part). The browser uploads straight to storage, then `POST /media/{id}/complete`
+  (uploader only) checks the stored object — size, content type and leading magic bytes — and
+  marks it `ready`; a mismatch marks it `failed` and deletes the object. Object keys are random
+  UUIDs. Playback and downloads use `GET /media/{id}/url`: staff need `course.view` (or be the
+  uploader); students only get files attached to a lesson released to a group where their
+  membership is active. URLs live 1 h (max 2 h) and carry a `Content-Disposition` with the
+  original name. Official MinIO images are no longer published, so Docker uses RustFS; any
+  S3-compatible storage works.

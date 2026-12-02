@@ -12,6 +12,8 @@ from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker
 from app.core.logging import configure_logging
 from app.modules.auth.models import RefreshToken
+from app.modules.media.service import purge_stale_uploads
+from app.modules.media.storage import get_storage
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +29,14 @@ async def purge_expired_refresh_tokens(_: dict[str, Any]) -> int:
     return deleted
 
 
+async def purge_stale_media(_: dict[str, Any]) -> int:
+    """Delete unfinished uploads older than MEDIA_PENDING_TTL_HOURS, objects included."""
+    async with get_sessionmaker()() as session:
+        deleted = await purge_stale_uploads(session, get_storage())
+    logger.info("purged stale uploads", extra={"deleted": deleted})
+    return deleted
+
+
 async def startup(_: dict[str, Any]) -> None:
     configure_logging(get_settings().log_level)
 
@@ -37,9 +47,10 @@ async def shutdown(_: dict[str, Any]) -> None:
 
 class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
-    functions: ClassVar[list[Any]] = [purge_expired_refresh_tokens]
+    functions: ClassVar[list[Any]] = [purge_expired_refresh_tokens, purge_stale_media]
     cron_jobs: ClassVar[list[Any]] = [
-        cron(purge_expired_refresh_tokens, hour={3}, minute={0})  # type: ignore[arg-type]
+        cron(purge_expired_refresh_tokens, hour={3}, minute={0}),  # type: ignore[arg-type]
+        cron(purge_stale_media, minute={15}),  # type: ignore[arg-type]  # hourly
     ]
     on_startup = startup
     on_shutdown = shutdown

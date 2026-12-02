@@ -17,6 +17,7 @@ from app.modules.access.router import router as access_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.branches.router import router as branches_router
+from app.modules.media.router import media_router
 from app.modules.users.router import staff_router, students_router
 
 API_PREFIX = "/api/v1"
@@ -30,6 +31,7 @@ OPENAPI_TAGS = [
     {"name": "courses", "description": "Courses, modules and lessons (global)"},
     {"name": "groups", "description": "Groups, membership, lesson releases and progress"},
     {"name": "cabinet", "description": "Student cabinet: own groups and released lessons"},
+    {"name": "media", "description": "Direct-to-storage uploads, signed downloads, lesson media"},
     {"name": "audit", "description": "Audit log and login history (read-only)"},
     {"name": "system", "description": "Health checks"},
 ]
@@ -77,6 +79,7 @@ def create_app() -> FastAPI:
         courses_router,
         groups_router,
         cabinet_router,
+        media_router,
         audit_router,
     ):
         api.include_router(router)

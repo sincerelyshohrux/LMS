@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
+from testcontainers.core.container import DockerContainer
 from testcontainers.postgres import PostgresContainer
 from testcontainers.redis import RedisContainer
 
@@ -32,6 +33,7 @@ from app.core.security import hash_password
 from app.modules.access.models import UserType
 from app.modules.access.service import get_role_by_name, sync_registry
 from app.modules.branches.models import Branch
+from app.modules.media.storage import get_storage
 from app.modules.users.models import User
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -43,11 +45,27 @@ def _infrastructure() -> Iterator[None]:
     with (
         PostgresContainer("postgres:16-alpine", driver="asyncpg") as pg,
         RedisContainer("redis:7-alpine") as redis,
+        DockerContainer("rustfs/rustfs:1.0.7")
+        .with_env("RUSTFS_ACCESS_KEY", "test-access")
+        .with_env("RUSTFS_SECRET_KEY", "test-secret-key")
+        .with_exposed_ports(9000) as storage,
     ):
         os.environ["DATABASE_URL"] = pg.get_connection_url()
         host = redis.get_container_host_ip()
         os.environ["REDIS_URL"] = f"redis://{host}:{redis.get_exposed_port(6379)}/0"
+        s3_url = f"http://{storage.get_container_host_ip()}:{storage.get_exposed_port(9000)}"
+        os.environ.update(
+            {
+                "S3_ENDPOINT_URL": s3_url,
+                "S3_PUBLIC_ENDPOINT_URL": s3_url,
+                "S3_ACCESS_KEY": "test-access",
+                "S3_SECRET_KEY": "test-secret-key",
+                "S3_BUCKET": "test-media",
+            }
+        )
         get_settings.cache_clear()
+        get_storage.cache_clear()
+        _wait_for_storage()
 
         cfg = Config(str(BACKEND_DIR / "alembic.ini"))
         cfg.attributes["configure_logger"] = False
@@ -55,11 +73,30 @@ def _infrastructure() -> Iterator[None]:
         yield
 
 
+def _wait_for_storage() -> None:
+    import asyncio
+    import time
+
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    deadline = time.monotonic() + 60
+    while True:
+        try:
+            asyncio.run(get_storage().ensure_bucket(["http://localhost:5173"]))
+            return
+        except (BotoCoreError, ClientError):
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(1)
+
+
 @pytest.fixture(autouse=True)
 async def _clean_state() -> AsyncIterator[None]:
     async with get_sessionmaker()() as session:
         tables = ", ".join(
             [
+                "lesson_materials",
+                "media_files",
                 "lesson_progress",
                 "lesson_releases",
                 "group_students",

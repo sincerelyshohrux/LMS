@@ -109,6 +109,9 @@ class Lesson(UUIDPkMixin, TimestampMixin, Base):
     content: Mapped[str] = mapped_column(Text, default="", server_default="")
     position: Mapped[int]
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    video_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("media_files.id", ondelete="SET NULL"), index=True
+    )
 
     module: Mapped[CourseModule] = relationship(back_populates="lessons")
 
