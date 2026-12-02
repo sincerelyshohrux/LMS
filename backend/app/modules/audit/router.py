@@ -8,9 +8,21 @@ from app.core.db import get_session
 from app.core.pagination import Page, PageParams, page_params
 from app.core.permissions import Principal, require_permission
 from app.modules.audit import service
-from app.modules.audit.schemas import AuditLogOut, LoginHistoryOut
+from app.modules.audit.schemas import (
+    AuditLogOut,
+    LoginHistoryOut,
+    StaffActivityOut,
+    UserBriefOut,
+)
 
 router = APIRouter(tags=["audit"])
+
+
+def _brief(
+    briefs: dict[uuid.UUID, service.UserBrief], uid: uuid.UUID | None
+) -> UserBriefOut | None:
+    brief = briefs.get(uid) if uid else None
+    return UserBriefOut.model_validate(brief) if brief else None
 
 
 @router.get("/audit-logs", response_model=Page[AuditLogOut])
@@ -36,7 +48,13 @@ async def list_audit_logs(
         date_to=date_to,
     )
     items, total = await service.list_audit_logs(session, principal, filters, params)
-    return Page(items=[AuditLogOut.model_validate(i) for i in items], total=total)
+    briefs = await service.load_user_briefs(session, {i.actor_id for i in items})
+    out = []
+    for item in items:
+        row = AuditLogOut.model_validate(item)
+        row.actor = _brief(briefs, item.actor_id)
+        out.append(row)
+    return Page(items=out, total=total)
 
 
 @router.get("/login-history", response_model=Page[LoginHistoryOut])
@@ -52,4 +70,36 @@ async def list_login_history(
     items, total = await service.list_login_history(
         session, principal, params, user_id, success, date_from, date_to
     )
-    return Page(items=[LoginHistoryOut.model_validate(i) for i in items], total=total)
+    briefs = await service.load_user_briefs(session, {i.user_id for i in items})
+    out = []
+    for item in items:
+        row = LoginHistoryOut.model_validate(item)
+        row.user = _brief(briefs, item.user_id)
+        out.append(row)
+    return Page(items=out, total=total)
+
+
+@router.get("/activity/staff", response_model=list[StaffActivityOut])
+async def staff_activity(
+    days: int = Query(30, ge=1, le=365),
+    principal: Principal = Depends(require_permission("audit.view")),
+    session: AsyncSession = Depends(get_session),
+) -> list[StaffActivityOut]:
+    """Who logged in when, and how active each staff member was in the last `days` days."""
+    rows = await service.staff_activity(session, principal, days)
+    return [
+        StaffActivityOut(
+            user_id=r.user.id,
+            full_name=r.user.full_name,
+            username=r.user.username,
+            role_name=r.user.role.name,
+            branch_id=r.user.branch_id,
+            is_active=r.user.is_active,
+            last_login_at=r.user.last_login_at,
+            logins=r.logins,
+            failed_logins=r.failed_logins,
+            actions=r.actions,
+            last_action_at=r.last_action_at,
+        )
+        for r in rows
+    ]

@@ -4,12 +4,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.deps import get_current_user, get_principal, get_user_for_password_change
+from app.core.http_security import require_trusted_origin
 from app.core.permissions import Principal
 from app.modules.auth import service
 from app.modules.auth.schemas import ChangePasswordIn, LoginIn, MeOut, TokenOut
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_ORIGIN_CHECK = [Depends(require_trusted_origin)]
 
 _COOKIE_PATH = "/api/v1/auth"
 
@@ -52,7 +55,7 @@ def _refresh_cookie(request: Request) -> str | None:
     return request.cookies.get(get_settings().refresh_cookie_name)
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post("/login", response_model=TokenOut, dependencies=_ORIGIN_CHECK)
 async def login(
     data: LoginIn, response: Response, session: AsyncSession = Depends(get_session)
 ) -> TokenOut:
@@ -63,7 +66,7 @@ async def login(
     return _token_out(tokens)
 
 
-@router.post("/refresh", response_model=TokenOut)
+@router.post("/refresh", response_model=TokenOut, dependencies=_ORIGIN_CHECK)
 async def refresh(
     response: Response,
     refresh_token: str | None = Depends(_refresh_cookie),
@@ -74,7 +77,7 @@ async def refresh(
     return _token_out(tokens)
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, dependencies=_ORIGIN_CHECK)
 async def logout(
     response: Response,
     refresh_token: str | None = Depends(_refresh_cookie),
@@ -84,7 +87,7 @@ async def logout(
     _clear_refresh_cookie(response)
 
 
-@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/logout-all", status_code=status.HTTP_204_NO_CONTENT, dependencies=_ORIGIN_CHECK)
 async def logout_all(
     response: Response,
     user: User = Depends(get_current_user),
@@ -94,7 +97,7 @@ async def logout_all(
     _clear_refresh_cookie(response)
 
 
-@router.post("/change-password", response_model=TokenOut)
+@router.post("/change-password", response_model=TokenOut, dependencies=_ORIGIN_CHECK)
 async def change_password(
     data: ChangePasswordIn,
     response: Response,

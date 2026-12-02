@@ -26,6 +26,7 @@ from app.core.security import (
 )
 from app.modules.audit.models import LoginHistory
 from app.modules.auth.models import RefreshToken
+from app.modules.branches.models import Branch
 from app.modules.users.models import User
 
 
@@ -168,6 +169,13 @@ async def login(session: AsyncSession, raw_identifier: str, password: str) -> Is
         await session.commit()
         raise _invalid_credentials()  # do not reveal that the account exists
 
+    if user.branch_id is not None:
+        branch = await session.get(Branch, user.branch_id)
+        if branch is None or not branch.is_active:
+            _record_attempt(session, identifier, user, False, "branch_inactive")
+            await session.commit()
+            raise Forbidden("BRANCH_INACTIVE", "Your branch is not active")
+
     user.failed_login_count = 0
     user.locked_until = None
     user.last_login_at = now
@@ -271,6 +279,10 @@ async def change_password(
 ) -> IssuedTokens:
     if not user.can_change_password:
         raise Forbidden("PASSWORD_CHANGE_NOT_ALLOWED", "You cannot change your password")
+    if await hit_rate_limit(f"rl:pwchange:{user.id}", limit=5, window_seconds=300):
+        raise TooManyRequests(
+            "RATE_LIMITED", "Too many attempts, try again later", headers={"Retry-After": "300"}
+        )
     if not verify_password(user.password_hash, current_password):
         raise BadRequest("INVALID_CURRENT_PASSWORD", "Current password is incorrect")
     if new_password == current_password:

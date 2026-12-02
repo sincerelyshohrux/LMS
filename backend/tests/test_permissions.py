@@ -53,7 +53,7 @@ async def test_role_template_edit_applies_immediately(client: AsyncClient, actor
 
 
 async def test_missing_permission_is_403(client: AsyncClient, actors: Actors) -> None:
-    r = await client.get("/api/v1/audit-logs", headers=bearer(actors.admin))
+    r = await client.get("/api/v1/audit-logs", headers=bearer(actors.teacher))
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "PERMISSION_DENIED"
 
@@ -92,7 +92,7 @@ async def test_cannot_grant_permissions_you_do_not_hold(
     escalate = await client.put(
         f"/api/v1/staff/{actors.teacher_user.id}/permissions",
         headers=bearer(actors.admin),
-        json={"overrides": [{"code": "audit.view", "effect": "grant"}]},
+        json={"overrides": [{"code": "role.manage", "effect": "grant"}]},
     )
     assert escalate.status_code == 403
     assert escalate.json()["error"]["code"] == "PERMISSION_ESCALATION"
@@ -126,7 +126,7 @@ async def test_admin_cannot_manage_more_privileged_staff(
     await client.put(
         f"/api/v1/staff/{boss_id}/permissions",
         headers=bearer(actors.owner),
-        json={"overrides": [{"code": "audit.view", "effect": "grant"}]},
+        json={"overrides": [{"code": "role.manage", "effect": "grant"}]},
     )
     r = await client.post(f"/api/v1/staff/{boss_id}/reset-password", headers=bearer(actors.admin))
     assert r.status_code == 403
@@ -139,7 +139,7 @@ async def test_admin_cannot_assign_role_with_permissions_they_lack(
     role = await client.post(
         "/api/v1/roles",
         headers=bearer(actors.owner),
-        json={"name": "Auditor", "permissions": ["audit.view"], "data_scope": "branch"},
+        json={"name": "Auditor", "permissions": ["role.manage"], "data_scope": "branch"},
     )
     assert role.status_code == 201
     r = await client.post(

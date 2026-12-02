@@ -58,6 +58,36 @@ def generate_password() -> str:
 
 MIN_PASSWORD_LENGTH = 8
 
+# Small local denylist of the most common passwords that still pass the character rules.
+_COMMON_PASSWORDS = frozenset(
+    {
+        "password1",
+        "password123",
+        "passw0rd",
+        "qwerty123",
+        "qwerty12",
+        "1q2w3e4r",
+        "1qaz2wsx",
+        "abc12345",
+        "abcd1234",
+        "a1234567",
+        "12345678a",
+        "123456789a",
+        "admin123",
+        "admin1234",
+        "parol123",
+        "parol1234",
+        "uzbekistan1",
+        "toshkent1",
+        "tashkent1",
+        "iloveyou1",
+        "welcome1",
+        "letmein1",
+        "q1w2e3r4",
+        "zaq12wsx",
+    }
+)
+
 
 def validate_password_policy(
     password: str,
@@ -77,6 +107,8 @@ def validate_password_policy(
     lowered = password.lower()
     if (username and lowered == username.lower()) or (phone and password == phone):
         problems.append("equals_login")
+    if lowered in _COMMON_PASSWORDS:
+        problems.append("too_common")
     if problems:
         raise BadRequest(
             "PASSWORD_TOO_WEAK",

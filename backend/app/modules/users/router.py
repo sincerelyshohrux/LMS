@@ -31,11 +31,14 @@ students_router = APIRouter(prefix="/students", tags=["students"])
 async def list_staff(
     search: str | None = Query(None, max_length=100),
     is_active: bool | None = None,
+    branch_id: uuid.UUID | None = None,
     params: PageParams = Depends(page_params),
     principal: Principal = Depends(require_permission("staff.view")),
     session: AsyncSession = Depends(get_session),
 ) -> Page[UserOut]:
-    items, total = await service.list_staff(session, principal, params, search, is_active)
+    items, total = await service.list_staff(
+        session, principal, params, search, is_active, branch_id
+    )
     return Page(items=[UserOut.model_validate(u) for u in items], total=total)
 
 
@@ -111,11 +114,14 @@ async def reset_staff_password(
 async def list_students(
     search: str | None = Query(None, max_length=100),
     is_active: bool | None = None,
+    branch_id: uuid.UUID | None = None,
     params: PageParams = Depends(page_params),
     principal: Principal = Depends(require_permission("student.view")),
     session: AsyncSession = Depends(get_session),
 ) -> Page[UserOut]:
-    items, total = await service.list_students(session, principal, params, search, is_active)
+    items, total = await service.list_students(
+        session, principal, params, search, is_active, branch_id
+    )
     return Page(items=[UserOut.model_validate(u) for u in items], total=total)
 
 

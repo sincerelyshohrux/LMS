@@ -25,4 +25,6 @@ USER appuser
 
 EXPOSE 8000
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# --proxy-headers trusts X-Forwarded-For only from FORWARDED_ALLOW_IPS (set it to the
+# reverse proxy address in production) so rate limits and audit logs see the real client IP.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

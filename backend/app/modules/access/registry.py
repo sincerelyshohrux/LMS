@@ -106,8 +106,17 @@ _ADMIN = _TEACHER | frozenset(
         "group.manage",
         "group.manage_members",
         "attendance.edit_past",
+        # Admins monitor logins and actions of their branch (owner activity stays hidden).
+        "audit.view",
+        "dashboard.view",
     }
 )
+
+# Head administrator: manages the whole center (all branches) and creates branches.
+# Still cannot manage permissions or role templates - that stays with the owner.
+_HEAD_ADMIN = _ADMIN | frozenset({"branch.manage"})
+
+HEAD_ADMIN_ROLE = "Head Administrator"
 
 ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
     RoleTemplate(
@@ -117,6 +126,14 @@ ROLE_TEMPLATES: tuple[RoleTemplate, ...] = (
         DataScope.ALL,
         ALL_CODES,
         is_system=True,
+    ),
+    RoleTemplate(
+        HEAD_ADMIN_ROLE,
+        "Bosh administrator: barcha filiallar, filial yaratish",
+        UserType.STAFF,
+        DataScope.ALL,
+        _HEAD_ADMIN,
+        is_system=False,
     ),
     RoleTemplate(
         "Administrator",

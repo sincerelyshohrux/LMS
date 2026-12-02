@@ -81,18 +81,25 @@ async def get_student_in_scope(
 
 
 def _list_stmt(
-    principal: Principal, types: tuple[str, ...], search: str | None, is_active: bool | None
+    principal: Principal,
+    types: tuple[str, ...],
+    search: str | None,
+    is_active: bool | None,
+    branch_id: uuid.UUID | None = None,
 ) -> Select[User]:
     stmt = select(User).where(User.user_type.in_(types), user_scope_condition(principal))
+    if branch_id is not None:
+        stmt = stmt.where(User.branch_id == branch_id)
     if is_active is not None:
         stmt = stmt.where(User.is_active == is_active)
     if search:
-        pattern = f"%{search.strip()}%"
+        escaped = search.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
         stmt = stmt.where(
             or_(
-                User.full_name.ilike(pattern),
-                User.phone.ilike(pattern),
-                User.username.ilike(pattern),
+                User.full_name.ilike(pattern, escape="\\"),
+                User.phone.ilike(pattern, escape="\\"),
+                User.username.ilike(pattern, escape="\\"),
             )
         )
     return stmt.order_by(User.created_at.desc(), User.id)
@@ -104,8 +111,10 @@ async def list_staff(
     params: PageParams,
     search: str | None = None,
     is_active: bool | None = None,
+    branch_id: uuid.UUID | None = None,
 ) -> tuple[list[User], int]:
-    return await paginate(session, _list_stmt(principal, STAFF_TYPES, search, is_active), params)
+    stmt = _list_stmt(principal, STAFF_TYPES, search, is_active, branch_id)
+    return await paginate(session, stmt, params)
 
 
 async def list_students(
@@ -114,8 +123,9 @@ async def list_students(
     params: PageParams,
     search: str | None = None,
     is_active: bool | None = None,
+    branch_id: uuid.UUID | None = None,
 ) -> tuple[list[User], int]:
-    stmt = _list_stmt(principal, (UserType.STUDENT.value,), search, is_active)
+    stmt = _list_stmt(principal, (UserType.STUDENT.value,), search, is_active, branch_id)
     return await paginate(session, stmt, params)
 
 
