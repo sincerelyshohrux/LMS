@@ -73,6 +73,21 @@ const StudentLessonPage = lazy(() =>
     default: m.StudentLessonPage,
   })),
 );
+const AssignmentPage = lazy(() =>
+  import("@/features/assignments/AssignmentPage").then((m) => ({
+    default: m.AssignmentPage,
+  })),
+);
+const ReviewsPage = lazy(() =>
+  import("@/features/assignments/ReviewsPage").then((m) => ({
+    default: m.ReviewsPage,
+  })),
+);
+const StudentAssignmentPage = lazy(() =>
+  import("@/features/cabinet/StudentAssignmentPage").then((m) => ({
+    default: m.StudentAssignmentPage,
+  })),
+);
 const CabinetPage = lazy(() =>
   import("@/features/cabinet/CabinetPage").then((m) => ({
     default: m.CabinetPage,
@@ -159,6 +174,14 @@ export const router = createBrowserRouter([
                     element: page(GroupDetailPage, {}, "group.view"),
                   },
                   {
+                    path: "assignments/:assignmentId",
+                    element: page(AssignmentPage, {}, "group.view"),
+                  },
+                  {
+                    path: "reviews",
+                    element: page(ReviewsPage, {}, "submission.grade"),
+                  },
+                  {
                     path: "activity",
                     element: page(ActivityPage, {}, "audit.view"),
                   },
@@ -177,6 +200,10 @@ export const router = createBrowserRouter([
               {
                 path: "cabinet/lessons/:lessonId",
                 element: page(StudentLessonPage, {}),
+              },
+              {
+                path: "cabinet/assignments/:assignmentId",
+                element: page(StudentAssignmentPage, {}),
               },
             ],
           },

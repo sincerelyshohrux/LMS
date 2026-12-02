@@ -1,15 +1,17 @@
 import { ArrowLeft, CheckCircle2, ChevronRight, Circle, Snowflake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 
 import { useMyGroupLessons, useMyGroups } from '@/shared/api/academics'
+import { useMyAssignments } from '@/shared/api/assignments'
 import type { MyLessonBrief } from '@/shared/api/types'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { formatSchedule } from '@/features/groups/schedule'
 import { ProgressBar } from '@/features/groups/ui'
 import { formatDate } from '@/shared/lib/utils'
-import { Card } from '@/shared/ui/primitives'
+import { Card, Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/primitives'
 
+import { AssignmentList } from './AssignmentList'
 import { CabinetShell } from './CabinetShell'
 
 export function StudentGroupPage() {
@@ -20,6 +22,12 @@ export function StudentGroupPage() {
   const frozen = group?.membership_status === 'frozen'
   const lessons = useMyGroupLessons(group && !frozen ? groupId : undefined)
   const list = lessons.data ?? []
+  const assignments = useMyAssignments(group && !frozen ? groupId : null)
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'assignments' ? 'assignments' : 'lessons'
+  const openCount = (assignments.data ?? []).filter(
+    (a) => a.can_submit && (a.state === 'not_submitted' || a.state === 'returned'),
+  ).length
 
   const modules: { title: string; lessons: MyLessonBrief[] }[] = []
   for (const l of list) {
@@ -68,52 +76,72 @@ export function StudentGroupPage() {
                 <Snowflake className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden /> {t('cabinet.frozenNote')}
               </p>
             ) : (
-              <DataState
-                query={lessons}
-                isEmpty={list.length === 0}
-                emptyTitle={t('cabinet.noLessons')}
-                skeleton={<RowsSkeleton rows={5} className="h-14" />}
-              >
-                <div className="grid gap-5">
-                  {modules.map((m, mi) => (
-                    <section key={`${mi}-${m.title}`} aria-labelledby={`sm-${mi}`} className="grid gap-2">
-                      <h2 id={`sm-${mi}`} className="text-[13px] font-semibold text-muted">
-                        {m.title}
-                      </h2>
-                      <ol className="grid gap-2">
-                        {m.lessons.map((l) => (
-                          <li key={l.id}>
-                            <Link
-                              to={`/cabinet/lessons/${l.id}?g=${group.id}`}
-                              className="block rounded-2xl focus-visible:ring-4 focus-visible:ring-primary/30 focus-visible:outline-none"
-                            >
-                              <Card
-                                className={`flex items-center gap-3 p-4 transition-colors hover:border-primary/40 ${
-                                  l.id === nextUp ? 'border-primary/50' : ''
-                                }`}
-                              >
-                                {l.completed ? (
-                                  <CheckCircle2
-                                    className="size-5 shrink-0 text-success"
-                                    aria-label={t('cabinet.done')}
-                                  />
-                                ) : (
-                                  <Circle className="size-5 shrink-0 text-muted" aria-hidden />
-                                )}
-                                <div className="min-w-0 flex-1">
-                                  <p className="font-medium">{l.title}</p>
-                                  <p className="text-xs text-muted tabular">{formatDate(l.released_at)}</p>
-                                </div>
-                                <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
-                              </Card>
-                            </Link>
-                          </li>
-                        ))}
-                      </ol>
-                    </section>
-                  ))}
-                </div>
-              </DataState>
+              <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })} className="grid gap-4">
+                <TabsList className="w-fit">
+                  <TabsTrigger value="lessons">{t('groups.tabLessons')}</TabsTrigger>
+                  <TabsTrigger value="assignments">
+                    {t('assignments.my')}
+                    {openCount > 0 && (
+                      <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground tabular">
+                        {openCount}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="assignments">
+                  <DataState query={assignments} isEmpty={false} skeleton={<RowsSkeleton rows={3} className="h-16" />}>
+                    <AssignmentList items={assignments.data ?? []} emptyTitle={t('assignments.empty')} />
+                  </DataState>
+                </TabsContent>
+                <TabsContent value="lessons">
+                  <DataState
+                    query={lessons}
+                    isEmpty={list.length === 0}
+                    emptyTitle={t('cabinet.noLessons')}
+                    skeleton={<RowsSkeleton rows={5} className="h-14" />}
+                  >
+                    <div className="grid gap-5">
+                      {modules.map((m, mi) => (
+                        <section key={`${mi}-${m.title}`} aria-labelledby={`sm-${mi}`} className="grid gap-2">
+                          <h2 id={`sm-${mi}`} className="text-[13px] font-semibold text-muted">
+                            {m.title}
+                          </h2>
+                          <ol className="grid gap-2">
+                            {m.lessons.map((l) => (
+                              <li key={l.id}>
+                                <Link
+                                  to={`/cabinet/lessons/${l.id}?g=${group.id}`}
+                                  className="block rounded-2xl focus-visible:ring-4 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                >
+                                  <Card
+                                    className={`flex items-center gap-3 p-4 transition-colors hover:border-primary/40 ${
+                                      l.id === nextUp ? 'border-primary/50' : ''
+                                    }`}
+                                  >
+                                    {l.completed ? (
+                                      <CheckCircle2
+                                        className="size-5 shrink-0 text-success"
+                                        aria-label={t('cabinet.done')}
+                                      />
+                                    ) : (
+                                      <Circle className="size-5 shrink-0 text-muted" aria-hidden />
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <p className="font-medium">{l.title}</p>
+                                      <p className="text-xs text-muted tabular">{formatDate(l.released_at)}</p>
+                                    </div>
+                                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+                                  </Card>
+                                </Link>
+                              </li>
+                            ))}
+                          </ol>
+                        </section>
+                      ))}
+                    </div>
+                  </DataState>
+                </TabsContent>
+              </Tabs>
             )}
           </>
         )}

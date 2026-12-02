@@ -1,14 +1,4 @@
-import {
-  BookOpen,
-  CalendarCheck,
-  ChevronRight,
-  ClipboardList,
-  Mail,
-  Phone,
-  Snowflake,
-  User,
-  type LucideIcon,
-} from 'lucide-react'
+import { BookOpen, CalendarCheck, ChevronRight, Mail, Phone, Snowflake, User, type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -16,12 +6,14 @@ import { Link } from 'react-router'
 import { formatSchedule } from '@/features/groups/schedule'
 import { ProgressBar } from '@/features/groups/ui'
 import { useMyGroups } from '@/shared/api/academics'
+import { useMyAssignments } from '@/shared/api/assignments'
 import { useMe } from '@/shared/auth/AuthProvider'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { staggerChild, staggerParent } from '@/shared/components/motion'
 import { KnowledgeCoreScene } from '@/shared/three'
 import { Avatar, Badge, Card } from '@/shared/ui/primitives'
 
+import { AssignmentList } from './AssignmentList'
 import { CabinetShell } from './CabinetShell'
 
 /** A module that arrives in a later phase: visibly inactive, not clickable. */
@@ -54,6 +46,11 @@ function ProfileRow({ icon: Icon, label, value }: { icon: LucideIcon; label: str
 export function CabinetPage() {
   const { t } = useTranslation()
   const groups = useMyGroups()
+  const assignments = useMyAssignments()
+  // Work still to do: open for submission and not yet sent (or sent back), nearest first.
+  const upcoming = (assignments.data ?? [])
+    .filter((a) => a.can_submit && (a.state === 'not_submitted' || a.state === 'returned'))
+    .slice(0, 5)
   const me = useMe()
   const firstName = me.full_name.split(' ')[0] ?? me.full_name
 
@@ -142,8 +139,16 @@ export function CabinetPage() {
         </DataState>
       </section>
 
+      <section aria-labelledby="upcoming-title" className="grid gap-3">
+        <h2 id="upcoming-title" className="font-display text-xl font-semibold">
+          {t('assignments.upcoming')}
+        </h2>
+        <DataState query={assignments} isEmpty={false} skeleton={<RowsSkeleton rows={2} className="h-16" />}>
+          <AssignmentList items={upcoming} emptyTitle={t('assignments.noUpcoming')} />
+        </DataState>
+      </section>
+
       <motion.ul variants={staggerParent} initial="hidden" animate="show" className="grid gap-3">
-        <UpcomingModule icon={ClipboardList} label={t('cabinet.assignments')} />
         <UpcomingModule icon={CalendarCheck} label={t('cabinet.attendance')} />
       </motion.ul>
     </CabinetShell>

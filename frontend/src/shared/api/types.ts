@@ -288,7 +288,7 @@ export interface MyLesson {
 // Media (Phase 3)
 // ---------------------------------------------------------------------------
 
-export type MediaPurpose = 'lesson_video' | 'lesson_material'
+export type MediaPurpose = 'lesson_video' | 'lesson_material' | 'assignment_attachment' | 'submission_file'
 
 export interface MediaFile {
   id: UUID
@@ -320,4 +320,78 @@ export interface LessonMedia {
 export interface SignedUrl {
   url: string
   expires_at: string
+}
+
+// ---------------------------------------------------------------------------
+// Assignments (Phase 4)
+// ---------------------------------------------------------------------------
+
+export type SubmissionType = 'file' | 'text' | 'link'
+export type SubmissionStatus = 'submitted' | 'returned' | 'graded'
+export type StudentState = 'not_submitted' | SubmissionStatus
+
+export interface Ref {
+  id: UUID
+  title: string
+}
+
+export interface Assignment {
+  id: UUID
+  group_id: UUID
+  group_name: string
+  lesson: Ref | null
+  title: string
+  description: string
+  deadline: string
+  max_score: number
+  submission_type: SubmissionType
+  allow_late: boolean
+  created_at: string
+  attachments: MediaFile[]
+  students_total: number
+  submitted_count: number
+  graded_count: number
+}
+
+export interface Submission {
+  id: UUID
+  assignment_id: UUID
+  student: PersonBrief
+  version: number
+  text: string | null
+  link: string | null
+  files: MediaFile[]
+  submitted_at: string
+  is_late: boolean
+  status: SubmissionStatus
+  score: number | null
+  feedback: string | null
+  graded_by: PersonBrief | null
+  graded_at: string | null
+}
+
+export interface StudentSubmissionRow {
+  student: PersonBrief
+  membership_status: MembershipStatus
+  state: StudentState
+  versions: number
+  latest: Submission | null
+}
+
+export interface PendingSubmission {
+  submission: Submission
+  assignment: Ref
+  group: Ref
+  max_score: number
+}
+
+export interface MyAssignment extends Omit<Assignment, 'students_total' | 'submitted_count' | 'graded_count'> {
+  state: StudentState
+  score: number | null
+  can_submit: boolean
+  blocked_reason: string | null
+}
+
+export interface MyAssignmentDetail extends MyAssignment {
+  submissions: Submission[]
 }

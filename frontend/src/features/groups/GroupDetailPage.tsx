@@ -50,11 +50,13 @@ import {
   TabsTrigger,
 } from '@/shared/ui/primitives'
 
+import { GroupAssignmentsTab } from '@/features/assignments/GroupAssignmentsTab'
+
 import { GroupFormDialog } from './GroupFormDialog'
 import { formatSchedule } from './schedule'
 import { GroupStatusBadge, MemberStatusBadge, ProgressBar } from './ui'
 
-const TABS = ['members', 'lessons', 'progress'] as const
+const TABS = ['members', 'lessons', 'assignments', 'progress'] as const
 type Tab = (typeof TABS)[number]
 
 export function GroupDetailPage() {
@@ -81,9 +83,10 @@ export function GroupDetailPage() {
               </p>
             )}
             <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })} className="grid gap-4">
-              <TabsList className="w-fit">
+              <TabsList className="w-fit max-w-full overflow-x-auto">
                 <TabsTrigger value="members">{t('groups.tabMembers')}</TabsTrigger>
                 <TabsTrigger value="lessons">{t('groups.tabLessons')}</TabsTrigger>
+                <TabsTrigger value="assignments">{t('assignments.tab')}</TabsTrigger>
                 <TabsTrigger value="progress">{t('groups.tabProgress')}</TabsTrigger>
               </TabsList>
               <TabsContent value="members">
@@ -91,6 +94,9 @@ export function GroupDetailPage() {
               </TabsContent>
               <TabsContent value="lessons">
                 <LessonsTab group={group.data} />
+              </TabsContent>
+              <TabsContent value="assignments">
+                <GroupAssignmentsTab group={group.data} />
               </TabsContent>
               <TabsContent value="progress">
                 <ProgressTab group={group.data} />

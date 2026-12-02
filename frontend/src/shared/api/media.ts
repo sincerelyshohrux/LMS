@@ -4,24 +4,28 @@ import { api, ApiError } from './client'
 import type { LessonMedia, MediaFile, MediaPurpose, SignedUrl, UploadCreated } from './types'
 
 /** Client-side mirror of the API limits, for early feedback. The API enforces them too. */
+const DOCUMENTS = {
+  types: [
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/zip',
+    'image/png',
+    'image/jpeg',
+  ],
+  accept: '.pdf,.docx,.xlsx,.pptx,.zip,.png,.jpg,.jpeg',
+  maxBytes: 50 * 1024 ** 2,
+}
+
 export const MEDIA_RULES: Record<MediaPurpose, { types: string[]; accept: string; maxBytes: number }> = {
+  lesson_material: DOCUMENTS,
+  assignment_attachment: DOCUMENTS,
+  submission_file: DOCUMENTS,
   lesson_video: {
     types: ['video/mp4', 'video/webm'],
     accept: 'video/mp4,video/webm',
     maxBytes: 2 * 1024 ** 3,
-  },
-  lesson_material: {
-    types: [
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'application/zip',
-      'image/png',
-      'image/jpeg',
-    ],
-    accept: '.pdf,.docx,.xlsx,.pptx,.zip,.png,.jpg,.jpeg',
-    maxBytes: 50 * 1024 ** 2,
   },
 }
 
