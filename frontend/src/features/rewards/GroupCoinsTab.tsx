@@ -1,4 +1,4 @@
-import { Coins, Plus, Undo2 } from 'lucide-react'
+import { Coins, Crown, Plus, Undo2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -24,7 +24,11 @@ export function GroupCoinsTab({ group }: { group: Group }) {
   const coins = useGroupCoins(group.id)
   const [target, setTarget] = useState<MemberCoins | null>(null)
   const open = group.status === 'planned' || group.status === 'active'
-  const members = coins.data?.members ?? []
+  // Top earners in this group first, so the class ranking is visible at a glance.
+  const members = [...(coins.data?.members ?? [])].sort(
+    (a, b) => b.earned_in_group - a.earned_in_group || a.student.full_name.localeCompare(b.student.full_name),
+  )
+  const top = members[0]?.earned_in_group ?? 0
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -44,6 +48,9 @@ export function GroupCoinsTab({ group }: { group: Group }) {
                 className="flex items-center gap-3 rounded-xl border border-border/70 bg-surface-2/30 px-3 py-2.5"
               >
                 <Avatar name={m.student.full_name} className="size-9" />
+                {top > 0 && m.earned_in_group === top && (
+                  <Crown className="-ml-1 size-4 shrink-0 text-warning" aria-label={t('rewards.topEarner')} />
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{m.student.full_name}</p>
                   <p className="text-xs text-muted">{t('rewards.earnedHere', { count: m.earned_in_group })}</p>

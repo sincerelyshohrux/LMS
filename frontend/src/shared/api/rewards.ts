@@ -4,7 +4,10 @@ import { api } from './client'
 import type {
   CoinReason,
   CoinTx,
+  GroupBoard,
   GroupCoins,
+  Leaderboard,
+  LeaderPeriod,
   MyCoins,
   Page,
   Redemption,
@@ -140,5 +143,30 @@ export function useCancelRedemption() {
   return useMutation({
     mutationFn: async (id: string) => (await api.post<Redemption>(`/me/redemptions/${id}/cancel`)).data,
     onSuccess: changed,
+  })
+}
+
+// --- Leaderboard ---------------------------------------------------------------
+
+export function useLeaderboard(period: LeaderPeriod, groupId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ['rewards', 'leaderboard', period, groupId],
+    queryFn: async () =>
+      (
+        await api.get<Leaderboard>('/rewards/leaderboard', {
+          params: { period, ...(groupId ? { group_id: groupId } : {}), limit: 100 },
+        })
+      ).data,
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+export function useMyLeaderboard(period: LeaderPeriod, enabled = true) {
+  return useQuery({
+    queryKey: ['rewards', 'my-leaderboard', period],
+    queryFn: async () => (await api.get<GroupBoard[]>('/me/leaderboard', { params: { period } })).data,
+    placeholderData: keepPreviousData,
+    enabled,
   })
 }

@@ -140,6 +140,8 @@ class Group(UUIDPkMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(16), default=GroupStatus.PLANNED.value)
     # Whole so'm per month; 0 = free. Invoices copy it, so later changes never rewrite them.
     monthly_fee: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Classroom name, free text within the branch ("101", "Katta zal"); used for clash checks.
+    room: Mapped[str | None] = mapped_column(String(64))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
 
 

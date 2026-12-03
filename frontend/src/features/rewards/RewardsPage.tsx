@@ -38,6 +38,7 @@ import {
   Textarea,
 } from '@/shared/ui/primitives'
 
+import { LeaderboardPanel } from './Leaderboard'
 import { CoinAmount, RedemptionStatusBadge, RewardImage } from './ui'
 
 const STATUSES: RedemptionStatus[] = ['pending', 'issued', 'rejected', 'cancelled']
@@ -64,12 +65,16 @@ export function RewardsPage() {
         <TabsList className="w-fit">
           <TabsTrigger value="shop">{t('rewards.tabShop')}</TabsTrigger>
           <TabsTrigger value="requests">{t('rewards.tabRequests')}</TabsTrigger>
+          <TabsTrigger value="ranking">{t('rewards.tabRanking')}</TabsTrigger>
         </TabsList>
         <TabsContent value="shop">
           <ShopGrid onEdit={setEditing} />
         </TabsContent>
         <TabsContent value="requests">
           <Requests />
+        </TabsContent>
+        <TabsContent value="ranking">
+          <LeaderboardPanel />
         </TabsContent>
       </Tabs>
       <RewardFormDialog

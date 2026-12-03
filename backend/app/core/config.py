@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     audit_partitions_ahead: int = Field(default=3, ge=1, le=24)
     audit_retention_months: int = Field(default=24, ge=0)
     login_history_retention_months: int = Field(default=12, ge=0)
+    notification_retention_days: int = Field(default=90, ge=1)
 
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":

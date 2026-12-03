@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useAuth } from '@/shared/auth/AuthProvider'
 import { AnimatedPage } from '@/shared/components/motion'
 import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
@@ -22,6 +23,7 @@ export function CabinetShell({ children }: { children: ReactNode }) {
           {t('app.name')}
         </Link>
         <div className="flex items-center gap-1">
+          <NotificationBell />
           <LanguageSwitch />
           <ThemeToggle />
           <Button variant="ghost" size="sm" onClick={() => void logout()}>

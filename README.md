@@ -16,6 +16,8 @@ Phase 9 (video: HLS transcoding in several qualities, poster images, adaptive pl
 Phase 10 (Russian UI with a language switcher) done.
 Phase 11 (audit log: monthly partitions and retention) done.
 Phase 12 (coins and prizes: teachers award coins, students spend them on prizes) done.
+Phase 13 (coin leaderboard, in-app notifications, Excel reports, weekly timetable with
+teacher/room clash warnings) done.
 
 ## How to run (macOS, step by step)
 
@@ -199,6 +201,7 @@ RustFS (S3 storage).
 | `AUDIT_PARTITIONS_AHEAD` | `3` | future months of audit/login partitions kept ready |
 | `AUDIT_RETENTION_MONTHS` | `24` | audit log months kept besides the current one (`0` = forever) |
 | `LOGIN_HISTORY_RETENTION_MONTHS` | `12` | login history months kept (`0` = forever) |
+| `NOTIFICATION_RETENTION_DAYS` | `90` | In-app notifications older than this are deleted nightly (03:30 UTC) |
 
 ## Architecture notes
 
@@ -382,3 +385,22 @@ Key decisions:
   pending. `reward.manage` is in the Administrator template; the owner can give it to any
   other staff role from the Roles page. Migration 0010 grants it to existing roles that
   have `invoice.manage`, and `coin.award` to roles that have `submission.grade`.
+- **Coin leaderboard.** "Earned" = awards minus revoked awards; spending on prizes never
+  lowers a place. Staff with `coin.award` or `reward.manage` see `/rewards/leaderboard`
+  (this month or all time, centre-wide or one group) limited to the students in their scope;
+  students see the top 10 of each of their groups and their own place, without balances.
+- **Notifications.** `notifications` rows store a `kind`, the values to fill in and an
+  in-app link (opaque ids only); the frontend renders the text in the reader's language.
+  They are written in the same transaction as the change they report: lesson released
+  (students), work submitted (teacher), graded/returned (student), coins awarded (student),
+  prize requested (staff with `reward.manage` covering the student's branch), prize issued
+  or rejected (student). The bell polls the unread count every 30 s.
+- **Excel reports** (`/reports/*.xlsx`): payments of a month and debtors (`payment.view`),
+  a group's monthly attendance and grades (`group.view`), all within the caller's scope,
+  headers in uz or ru. Files are built by a small dependency-free writer
+  (`app/core/xlsx.py`) and downloaded through the API client, so no token goes into a URL.
+- **Timetable.** Groups have an optional `room`. `/schedule` lists planned/active groups by
+  weekday and flags clashes: the same teacher (any branch) or the same room (same branch,
+  case-insensitive) at overlapping times while the groups' date ranges overlap. The group
+  form calls `/schedule/check` while editing and shows the clashes as a warning; saving is
+  never blocked. Students see their own week at `/cabinet/schedule`.

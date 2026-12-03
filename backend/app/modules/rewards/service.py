@@ -24,6 +24,8 @@ from app.modules.academics.models import Group, GroupStatus, GroupStudent, Membe
 from app.modules.academics.schemas import PersonBrief
 from app.modules.media.models import MediaFile, MediaPurpose, MediaStatus
 from app.modules.media.storage import get_storage
+from app.modules.notifications.models import NotificationKind
+from app.modules.notifications.service import notify, staff_with
 from app.modules.rewards.models import (
     CenterSetting,
     CoinKind,
@@ -286,6 +288,13 @@ async def award(
             "reason": data.reason,
         },
     )
+    notify(
+        session,
+        [student.id],
+        NotificationKind.COIN_AWARDED,
+        {"amount": data.amount, "reason": data.reason, "group": group.name},
+        "/cabinet/rewards",
+    )
     await session.commit()
     await session.refresh(tx)
     return (await _tx_outs(session, [tx]))[0]
@@ -521,6 +530,13 @@ async def redeem(
         branch_id=student.branch_id,
         changes={"reward_id": str(reward.id), "title": reward.title, "price": reward.price},
     )
+    notify(
+        session,
+        await staff_with(session, "reward.manage", student.branch_id),
+        NotificationKind.REDEMPTION_NEW,
+        {"student": student.full_name, "reward": reward.title},
+        "/rewards",
+    )
     await session.commit()
     await session.refresh(redemption)
     return (await _redemption_outs(session, [redemption], with_balance=False))[0]
@@ -566,6 +582,19 @@ async def _close(
         branch_id=student.branch_id if student else None,
         changes={"price": redemption.price, "note": note},
     )
+    if status in (RedemptionStatus.ISSUED, RedemptionStatus.REJECTED):
+        reward_title = await session.scalar(
+            select(Reward.title).where(Reward.id == redemption.reward_id)
+        )
+        notify(
+            session,
+            [redemption.student_id],
+            NotificationKind.REWARD_ISSUED
+            if status == RedemptionStatus.ISSUED
+            else NotificationKind.REWARD_REJECTED,
+            {"reward": reward_title, "note": note},
+            "/cabinet/rewards",
+        )
     await session.commit()
     await session.refresh(redemption)
 

@@ -48,6 +48,8 @@ from app.modules.academics.schemas import (
 )
 from app.modules.access.models import UserType
 from app.modules.branches.models import Branch
+from app.modules.notifications.models import NotificationKind
+from app.modules.notifications.service import active_student_ids, notify
 from app.modules.users.models import User
 
 
@@ -60,6 +62,7 @@ def _snapshot(g: Group) -> dict[str, Any]:
         "end_date": g.end_date.isoformat() if g.end_date else None,
         "status": g.status,
         "monthly_fee": g.monthly_fee,
+        "room": g.room,
     }
 
 
@@ -147,6 +150,7 @@ async def _group_outs(session: AsyncSession, groups: Sequence[Group]) -> list[Gr
             end_date=g.end_date,
             status=g.status,
             monthly_fee=g.monthly_fee,
+            room=g.room,
             students_count=int(members.get(g.id, 0)),
             released_count=int(releases.get(g.id, 0)),
             lessons_total=totals.get(g.course_id, 0),
@@ -252,6 +256,7 @@ async def create_group(session: AsyncSession, principal: Principal, data: GroupC
         start_date=data.start_date,
         end_date=data.end_date,
         monthly_fee=data.monthly_fee,
+        room=data.room,
         created_by=principal.id,
     )
     session.add(group)
@@ -301,6 +306,8 @@ async def update_group(
         group.status = data.status
     if data.monthly_fee is not None:
         group.monthly_fee = data.monthly_fee
+    if "room" in fields:
+        group.room = data.room
 
     changes = diff(before, _snapshot(group))
     if changes["after"]:
@@ -481,6 +488,13 @@ async def release_lesson(
         group,
         {"after": {"lesson_id": str(lesson.id), "title": lesson.title}},
     )
+    notify(
+        session,
+        await active_student_ids(session, group.id),
+        NotificationKind.LESSON_RELEASED,
+        {"lesson": lesson.title, "group": group.name},
+        f"/cabinet/lessons/{lesson.id}",
+    )
     try:
         await session.commit()
     except IntegrityError as exc:
@@ -592,6 +606,7 @@ async def my_groups(session: AsyncSession, principal: Principal) -> list[MyGroup
             course=outs[g.id].course,
             teacher=outs[g.id].teacher,
             schedule=outs[g.id].schedule,
+            room=g.room,
             group_status=g.status,
             membership_status=m.status,
             released=outs[g.id].released_count,

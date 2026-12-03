@@ -1,4 +1,14 @@
-import { BookOpen, ChevronRight, Coins, Mail, Phone, Snowflake, User, type LucideIcon } from 'lucide-react'
+import {
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  Coins,
+  Mail,
+  Phone,
+  Snowflake,
+  User,
+  type LucideIcon,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -27,6 +37,28 @@ function ProfileRow({ icon: Icon, label, value }: { icon: LucideIcon; label: str
   )
 }
 
+/** Shortcut to the weekly timetable. */
+function ScheduleCard() {
+  const { t } = useTranslation()
+  return (
+    <Link
+      to="/cabinet/schedule"
+      className="block rounded-2xl focus-visible:ring-4 focus-visible:ring-primary/30 focus-visible:outline-none"
+    >
+      <Card className="flex h-full items-center gap-3 p-4 transition-colors hover:border-primary/40">
+        <div className="rounded-xl bg-primary/12 p-2.5 text-primary">
+          <CalendarDays className="size-5" aria-hidden />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{t('schedule.myTitle')}</p>
+          <p className="text-xs text-muted">{t('schedule.cabinetHint')}</p>
+        </div>
+        <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+      </Card>
+    </Link>
+  )
+}
+
 /** Coin balance with a way into the prize shop; hidden while the coin system is off. */
 function CoinsCard() {
   const { t } = useTranslation()
@@ -38,7 +70,7 @@ function CoinsCard() {
       to="/cabinet/rewards"
       className="block rounded-2xl focus-visible:ring-4 focus-visible:ring-primary/30 focus-visible:outline-none"
     >
-      <Card className="flex items-center gap-3 p-4 transition-colors hover:border-primary/40">
+      <Card className="flex h-full items-center gap-3 p-4 transition-colors hover:border-primary/40">
         <div className="rounded-xl bg-warning/15 p-2.5 text-warning">
           <Coins className="size-5" aria-hidden />
         </div>
@@ -95,7 +127,10 @@ export function CabinetPage() {
         {!me.can_change_password && <p className="mt-3 text-xs text-muted">{t('cabinet.passwordNote')}</p>}
       </Card>
 
-      <CoinsCard />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <ScheduleCard />
+        <CoinsCard />
+      </div>
 
       <section aria-labelledby="groups-title" className="grid gap-3">
         <h2 id="groups-title" className="font-display text-xl font-semibold">

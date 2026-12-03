@@ -7,13 +7,17 @@ from app.core.db import get_session
 from app.core.deps import get_principal
 from app.core.pagination import Page, PageParams, page_params
 from app.core.permissions import Principal, require_permission
+from app.modules.rewards import leaderboard as boards
 from app.modules.rewards import service
 from app.modules.rewards.models import RedemptionStatus
 from app.modules.rewards.schemas import (
     CoinAward,
     CoinTxOut,
     DecisionIn,
+    GroupBoard,
     GroupCoins,
+    Leaderboard,
+    LeaderPeriodLiteral,
     MyCoins,
     RedemptionOut,
     RedemptionStatusLiteral,
@@ -141,6 +145,30 @@ async def reject_redemption(
     session: AsyncSession = Depends(get_session),
 ) -> RedemptionOut:
     return await service.decide(session, principal, redemption_id, RedemptionStatus.REJECTED, data)
+
+
+# --- Leaderboard ---------------------------------------------------------------
+
+
+@rewards_router.get("/rewards/leaderboard", response_model=Leaderboard)
+async def leaderboard(
+    period: LeaderPeriodLiteral = Query("all"),
+    group_id: uuid.UUID | None = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> Leaderboard:
+    """Top coin earners among the students the caller may see (coin.award or reward.manage)."""
+    return await boards.leaderboard(session, principal, period, group_id, limit)
+
+
+@rewards_router.get("/me/leaderboard", response_model=list[GroupBoard])
+async def my_leaderboard(
+    period: LeaderPeriodLiteral = Query("all"),
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> list[GroupBoard]:
+    return await boards.my_boards(session, principal, period)
 
 
 # --- Student cabinet -----------------------------------------------------------

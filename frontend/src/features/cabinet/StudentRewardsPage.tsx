@@ -1,13 +1,22 @@
-import { ArrowLeft, Coins, Gift, History } from 'lucide-react'
+import { ArrowLeft, Coins, Gift, History, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
+import { LeaderList, PeriodSelect } from '@/features/rewards/Leaderboard'
 import { StockBadge } from '@/features/rewards/RewardsPage'
 import { CoinAmount, RedemptionStatusBadge, RewardImage } from '@/features/rewards/ui'
-import { useCancelRedemption, useCoinsEnabled, useMyCoins, useRedeem, useRewards } from '@/shared/api/rewards'
-import type { CoinTx, Reward } from '@/shared/api/types'
+import {
+  useCancelRedemption,
+  useCoinsEnabled,
+  useMyCoins,
+  useMyLeaderboard,
+  useRedeem,
+  useRewards,
+} from '@/shared/api/rewards'
+import type { CoinTx, LeaderPeriod, Reward } from '@/shared/api/types'
+import { useMe } from '@/shared/auth/AuthProvider'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
 import { formatDateTime } from '@/shared/lib/utils'
@@ -129,6 +138,8 @@ export function StudentRewardsPage() {
             </DataState>
           </section>
 
+          <MyRanking />
+
           <section aria-labelledby="history-title" className="grid gap-3">
             <h2 id="history-title" className="font-display text-xl font-semibold">
               {t('rewards.history')}
@@ -184,6 +195,53 @@ export function StudentRewardsPage() {
         }
       />
     </CabinetShell>
+  )
+}
+
+function MyRanking() {
+  const { t } = useTranslation()
+  const me = useMe()
+  const [period, setPeriod] = useState<LeaderPeriod>('month')
+  const boards = useMyLeaderboard(period)
+  const list = boards.data ?? []
+  return (
+    <section aria-labelledby="ranking-title" className="grid gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="ranking-title" className="font-display text-xl font-semibold">
+          {t('rewards.tabRanking')}
+        </h2>
+        <div className="w-40">
+          <PeriodSelect id="my-period" value={period} onChange={setPeriod} />
+        </div>
+      </div>
+      <DataState
+        query={boards}
+        isEmpty={list.length === 0}
+        emptyIcon={<Trophy />}
+        emptyTitle={t('rewards.rankingEmpty')}
+        skeleton={<RowsSkeleton rows={3} className="h-12" />}
+      >
+        <div className="grid gap-3">
+          {list.map((b) => (
+            <Card key={b.group_id} className="grid gap-3 p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="min-w-0 truncate font-medium">
+                  {b.course_title} <span className="text-sm text-muted">· {b.group_name}</span>
+                </p>
+                <span className="shrink-0 text-sm text-muted">
+                  {b.my_rank ? t('rewards.myPlace', { rank: b.my_rank }) : t('rewards.noPlace')}
+                </span>
+              </div>
+              {b.rows.length > 0 ? (
+                <LeaderList rows={b.rows} highlight={me.id} />
+              ) : (
+                <p className="text-sm text-muted">{t('rewards.rankingEmpty')}</p>
+              )}
+            </Card>
+          ))}
+        </div>
+      </DataState>
+    </section>
   )
 }
 

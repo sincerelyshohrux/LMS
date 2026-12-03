@@ -7,10 +7,13 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { useActiveCourses, useCreateGroup, useUpdateGroup, type GroupInput } from '@/shared/api/academics'
+import { ClashList } from '@/features/schedule/ClashList'
 import { ApiError } from '@/shared/api/client'
 import { useBranches, usePeople } from '@/shared/api/queries'
+import { useClashCheck, type ClashCheckInput } from '@/shared/api/schedule'
 import type { Group, GroupStatus } from '@/shared/api/types'
 import { useAuth } from '@/shared/auth/AuthProvider'
+import { useDebounce } from '@/shared/hooks/useDebounce'
 import { errorMessage } from '@/shared/i18n'
 import { todayTashkent } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
@@ -38,6 +41,7 @@ const schema = z
     end_date: z.string(),
     status: z.enum(STATUSES),
     monthly_fee: z.string().refine((v) => /^\d{0,9}$/.test(v.replace(/\s/g, '')), 'errors.VALIDATION_ERROR'),
+    room: z.string().trim().max(64, 'errors.VALIDATION_ERROR'),
   })
   .refine((v) => !v.end_date || v.end_date >= v.start_date, {
     path: ['end_date'],
@@ -91,6 +95,7 @@ export function GroupFormDialog({
       end_date: '',
       status: 'planned',
       monthly_fee: '',
+      room: '',
     },
   })
   const slots = useFieldArray({ control: form.control, name: 'schedule' })
@@ -111,6 +116,7 @@ export function GroupFormDialog({
       end_date: group?.end_date ?? '',
       status: group?.status ?? 'planned',
       monthly_fee: group?.monthly_fee ? String(group.monthly_fee) : '',
+      room: group?.room ?? '',
     })
   }, [open, group, me, form])
 
@@ -148,6 +154,7 @@ export function GroupFormDialog({
             end_date: v.end_date || null,
             status: v.status,
             monthly_fee: fee,
+            room: v.room.trim() || null,
           },
         })
       } else {
@@ -159,6 +166,7 @@ export function GroupFormDialog({
           start_date: v.start_date,
           end_date: v.end_date || null,
           monthly_fee: fee,
+          room: v.room.trim() || null,
         }
         if (canPickBranch) input.branch_id = v.branch_id
         saved = await create.mutateAsync(input)
@@ -172,6 +180,30 @@ export function GroupFormDialog({
       else toast.error(errorMessage(error))
     }
   }
+
+  // Warn (never block) about teacher or room clashes with other open groups.
+  const watched = form.watch()
+  const checkInput = useDebounce(
+    open && can('group.manage') && watched.teacher_id && watched.start_date
+      ? JSON.stringify({
+          group_id: group?.id,
+          branch_id: canPickBranch ? watched.branch_id || undefined : undefined,
+          teacher_id: watched.teacher_id,
+          room: watched.room.trim() || null,
+          schedule: watched.schedule
+            .filter((s) => /^\d{2}:\d{2}$/.test(s.start_time) && /^\d+$/.test(s.duration_minutes))
+            .map((s) => ({
+              weekday: Number(s.weekday),
+              start_time: s.start_time,
+              duration_minutes: Math.min(600, Math.max(15, Number(s.duration_minutes))),
+            })),
+          start_date: watched.start_date,
+          end_date: watched.end_date || null,
+        })
+      : '',
+    400,
+  )
+  const clashes = useClashCheck(checkInput ? (JSON.parse(checkInput) as ClashCheckInput) : null)
 
   const errors = form.formState.errors
   const msg = (m?: string) => (m ? t(m) : undefined)
@@ -283,6 +315,9 @@ export function GroupFormDialog({
             {...form.register('monthly_fee')}
           />
         </Field>
+        <Field label={t('groups.room')} htmlFor="g-room" hint={t('groups.roomHint')} error={msg(errors.room?.message)}>
+          <Input id="g-room" maxLength={64} placeholder="101" {...form.register('room')} />
+        </Field>
         {editing && (
           <Field label={t('groups.status')} htmlFor="g-status">
             <Select id="g-status" {...form.register('status')}>
@@ -360,6 +395,11 @@ export function GroupFormDialog({
             </Button>
           </div>
         </fieldset>
+        {clashes.data && clashes.data.length > 0 && (
+          <div className="sm:col-span-2">
+            <ClashList clashes={clashes.data} compact />
+          </div>
+        )}
       </form>
     </Dialog>
   )

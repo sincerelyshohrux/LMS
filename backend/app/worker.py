@@ -18,6 +18,7 @@ from app.modules.auth.models import RefreshToken
 from app.modules.media.service import purge_stale_uploads
 from app.modules.media.storage import get_storage
 from app.modules.media.video import VIDEO_JOB, process_video, sweep_videos
+from app.modules.notifications.service import purge_old
 from app.modules.payments.service import generate_current_month
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,11 @@ async def maintain_audit_partitions(_: dict[str, Any]) -> dict[str, list[str]]:
     return {"created": created, "dropped": dropped}
 
 
+async def purge_old_notifications(_: dict[str, Any]) -> int:
+    async with get_sessionmaker()() as session:
+        return await purge_old(session)
+
+
 async def startup(_: dict[str, Any]) -> None:
     configure_logging(get_settings().log_level)
 
@@ -97,6 +103,7 @@ class WorkerSettings:
         issue_monthly_invoices,
         sweep_video_queue,
         maintain_audit_partitions,
+        purge_old_notifications,
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(purge_expired_refresh_tokens, hour={3}, minute={0}),  # type: ignore[arg-type]
@@ -105,6 +112,7 @@ class WorkerSettings:
         cron(issue_monthly_invoices, hour={1}, minute={30}),  # type: ignore[arg-type]
         cron(sweep_video_queue, minute=set(range(0, 60, 10))),  # type: ignore[arg-type]
         cron(maintain_audit_partitions, hour={2}, minute={30}),  # type: ignore[arg-type]
+        cron(purge_old_notifications, hour={3}, minute={30}),  # type: ignore[arg-type]
     ]
     on_startup = housekeeping_startup
     on_shutdown = shutdown

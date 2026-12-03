@@ -200,6 +200,7 @@ export interface GroupInput {
   end_date: string | null
   status?: GroupStatus
   monthly_fee?: number
+  room?: string | null
 }
 
 export function useCreateGroup() {

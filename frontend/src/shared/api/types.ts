@@ -221,6 +221,7 @@ export interface Group {
   end_date: string | null
   status: GroupStatus
   monthly_fee: number
+  room: string | null
   students_count: number
   released_count: number
   lessons_total: number
@@ -263,6 +264,7 @@ export interface MyGroup {
   course: CourseBrief
   teacher: PersonBrief
   schedule: ScheduleSlot[]
+  room: string | null
   group_status: GroupStatus
   membership_status: MembershipStatus
   released: number
@@ -721,4 +723,91 @@ export interface MyCoins {
   balance: number
   transactions: CoinTx[]
   redemptions: Redemption[]
+}
+
+// -- leaderboard ---------------------------------------------------------------
+
+export type LeaderPeriod = 'month' | 'all'
+
+export interface LeaderRow {
+  rank: number
+  student: PersonRef
+  earned: number
+  balance: number | null
+}
+
+export interface Leaderboard {
+  period: LeaderPeriod
+  group_id: string | null
+  rows: LeaderRow[]
+}
+
+export interface GroupBoard {
+  group_id: string
+  group_name: string
+  course_title: string
+  rows: LeaderRow[]
+  my_rank: number | null
+  my_earned: number
+}
+
+// -- notifications -------------------------------------------------------------
+
+export type NotificationKind =
+  | 'lesson.released'
+  | 'submission.new'
+  | 'submission.graded'
+  | 'submission.returned'
+  | 'coin.awarded'
+  | 'redemption.new'
+  | 'reward.issued'
+  | 'reward.rejected'
+
+export interface AppNotification {
+  id: string
+  kind: NotificationKind
+  data: Record<string, string | number | null>
+  link: string | null
+  read_at: string | null
+  created_at: string
+}
+
+export interface NotificationPage {
+  items: AppNotification[]
+  total: number
+  unread: number
+}
+
+// -- timetable -----------------------------------------------------------------
+
+export interface GroupRef {
+  id: string
+  name: string
+}
+
+export interface Clash {
+  kind: 'teacher' | 'room'
+  weekday: number
+  start_time: string
+  end_time: string
+  first: GroupRef
+  second: GroupRef
+}
+
+export interface TimetableGroup {
+  id: string
+  name: string
+  course_title: string
+  teacher: PersonBrief
+  branch_id: string
+  room: string | null
+  status: GroupStatus
+  start_date: string
+  end_date: string | null
+  schedule: ScheduleSlot[]
+}
+
+export interface Timetable {
+  groups: TimetableGroup[]
+  clashes: Clash[]
 }

@@ -132,3 +132,31 @@ class MyCoins(BaseModel):
     balance: int
     transactions: list[CoinTxOut]
     redemptions: list[RedemptionOut]
+
+
+# --- Leaderboard -------------------------------------------------------------
+
+LeaderPeriodLiteral = Literal["month", "all"]
+
+
+class LeaderRow(BaseModel):
+    rank: int
+    student: PersonBrief
+    earned: int
+    # Hidden (None) when students look at their classmates.
+    balance: int | None
+
+
+class Leaderboard(BaseModel):
+    period: LeaderPeriodLiteral
+    group_id: uuid.UUID | None
+    rows: list[LeaderRow]
+
+
+class GroupBoard(BaseModel):
+    group_id: uuid.UUID
+    group_name: str
+    course_title: str
+    rows: list[LeaderRow]
+    my_rank: int | None
+    my_earned: int

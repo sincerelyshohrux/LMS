@@ -22,6 +22,7 @@ from app.modules.audit.models import AuditLog, LoginHistory
 from app.modules.auth.models import RefreshToken
 from app.modules.branches.models import Branch
 from app.modules.media.models import LessonMaterial, MediaFile
+from app.modules.notifications.models import Notification
 from app.modules.payments.models import Invoice, Payment
 from app.modules.quizzes.models import Quiz, QuizAttempt, QuizQuestion
 from app.modules.rewards.models import CenterSetting, CoinTransaction, Redemption, Reward
@@ -48,6 +49,7 @@ __all__ = [
     "LessonRelease",
     "LoginHistory",
     "MediaFile",
+    "Notification",
     "Payment",
     "Permission",
     "Quiz",

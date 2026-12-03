@@ -48,6 +48,9 @@ ignore = [
 # DDL names partitions from internal constants (table names, year/month), never user input.
 "alembic/**" = ["N999", "S608"]
 "app/modules/audit/partitions.py" = ["S608"]
+# Fixed OOXML package parts (long namespace URLs) and Russian report headers.
+"app/core/xlsx.py" = ["E501"]
+"app/modules/reports/service.py" = ["RUF001"]
 
 [tool.mypy]
 python_version = "3.12"

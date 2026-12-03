@@ -15,6 +15,8 @@ import {
   ClipboardCheck,
   Wallet,
   Gift,
+  CalendarDays,
+  FileSpreadsheet,
   X,
 } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -24,6 +26,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
+import { NotificationBell } from '@/features/notifications/NotificationBell'
 import { useAuth, useMe } from '@/shared/auth/AuthProvider'
 import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
@@ -48,9 +51,11 @@ function useNavItems(): NavItem[] {
     { to: '/students', label: t('nav.students'), icon: GraduationCap, permission: 'student.view' },
     { to: '/courses', label: t('nav.courses'), icon: BookOpen, permission: 'course.view' },
     { to: '/groups', label: t('nav.groups'), icon: UsersRound, permission: 'group.view' },
+    { to: '/schedule', label: t('nav.schedule'), icon: CalendarDays, permission: 'group.view' },
     { to: '/reviews', label: t('nav.reviews'), icon: ClipboardCheck, permission: 'submission.grade' },
     { to: '/payments', label: t('nav.payments'), icon: Wallet, permission: 'payment.view' },
     { to: '/rewards', label: t('nav.rewards'), icon: Gift, permission: 'reward.manage' },
+    { to: '/reports', label: t('nav.reports'), icon: FileSpreadsheet, permission: 'group.view' },
     { to: '/branches', label: t('nav.branches'), icon: Building2, permission: 'branch.view' },
     { to: '/roles', label: t('nav.roles'), icon: ShieldCheck, permission: 'role.view' },
     { to: '/activity', label: t('nav.activity'), icon: Activity, permission: 'audit.view' },
@@ -206,6 +211,7 @@ export function AppShell() {
             </Badge>
           </div>
           <div className="flex items-center gap-1">
+            <NotificationBell />
             <LanguageSwitch />
             <ThemeToggle />
             <AccountMenu />

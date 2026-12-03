@@ -54,6 +54,8 @@ from app.modules.assignments.schemas import (
 )
 from app.modules.media.models import MediaFile, MediaPurpose, MediaStatus
 from app.modules.media.schemas import MediaOut
+from app.modules.notifications.models import NotificationKind
+from app.modules.notifications.service import notify
 from app.modules.users.models import User
 
 
@@ -614,6 +616,13 @@ async def grade_submission(
             **diff(before, {"status": submission.status, "score": submission.score}),
         },
     )
+    notify(
+        session,
+        [submission.student_id],
+        NotificationKind.SUBMISSION_GRADED,
+        {"assignment": assignment.title, "score": data.score, "max_score": assignment.max_score},
+        f"/cabinet/assignments/{assignment.id}",
+    )
     await session.commit()
     return (await _submission_outs(session, [submission]))[0]
 
@@ -641,6 +650,13 @@ async def return_submission(
             "student_id": str(submission.student_id),
             "version": submission.version,
         },
+    )
+    notify(
+        session,
+        [submission.student_id],
+        NotificationKind.SUBMISSION_RETURNED,
+        {"assignment": assignment.title},
+        f"/cabinet/assignments/{assignment.id}",
     )
     await session.commit()
     return (await _submission_outs(session, [submission]))[0]
@@ -826,6 +842,13 @@ async def submit(
             "is_late": submission.is_late,
             "files": len(data.file_ids),
         },
+    )
+    notify(
+        session,
+        [group.teacher_id],
+        NotificationKind.SUBMISSION_NEW,
+        {"student": student.full_name, "assignment": assignment.title},
+        f"/assignments/{assignment.id}",
     )
     await session.commit()
     return await my_assignment(session, principal, assignment.id)

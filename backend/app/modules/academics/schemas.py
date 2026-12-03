@@ -126,6 +126,13 @@ def _check_schedule(slots: list[ScheduleSlot] | None) -> None:
         raise ValueError("Duplicate schedule slot")
 
 
+def clean_room(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = " ".join(value.split())
+    return value or None
+
+
 # Whole so'm; generous upper bound against typos with extra zeros.
 MAX_MONTHLY_FEE = 100_000_000
 
@@ -139,6 +146,9 @@ class GroupCreate(BaseModel):
     start_date: date
     end_date: date | None = None
     monthly_fee: int = Field(default=0, ge=0, le=MAX_MONTHLY_FEE)
+    room: str | None = Field(default=None, max_length=64)
+
+    _room = field_validator("room")(lambda v: clean_room(v))
 
     @model_validator(mode="after")
     def _validate(self) -> Self:
@@ -156,6 +166,9 @@ class GroupUpdate(BaseModel):
     end_date: date | None = None
     status: GroupStatusLiteral | None = None
     monthly_fee: int | None = Field(default=None, ge=0, le=MAX_MONTHLY_FEE)
+    room: str | None = Field(default=None, max_length=64)
+
+    _room = field_validator("room")(lambda v: clean_room(v))
 
     @model_validator(mode="after")
     def _validate(self) -> Self:
@@ -188,6 +201,7 @@ class GroupOut(BaseModel):
     end_date: date | None
     status: GroupStatusLiteral
     monthly_fee: int
+    room: str | None = None
     students_count: int
     released_count: int
     lessons_total: int
@@ -250,6 +264,7 @@ class MyGroupOut(BaseModel):
     course: CourseBrief
     teacher: PersonBrief
     schedule: list[ScheduleSlot]
+    room: str | None = None
     group_status: GroupStatusLiteral
     membership_status: MembershipStatusLiteral
     released: int
