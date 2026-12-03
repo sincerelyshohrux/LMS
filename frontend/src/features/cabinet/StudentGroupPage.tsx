@@ -4,6 +4,8 @@ import { Link, useParams, useSearchParams } from 'react-router'
 
 import { useMyGroupLessons, useMyGroups } from '@/shared/api/academics'
 import { useMyAssignments } from '@/shared/api/assignments'
+import { useMyQuizzes } from '@/shared/api/quizzes'
+import { MyQuizList } from '@/features/quizzes/MyQuizList'
 import type { MyLessonBrief } from '@/shared/api/types'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { formatSchedule } from '@/features/groups/schedule'
@@ -24,7 +26,11 @@ export function StudentGroupPage() {
   const list = lessons.data ?? []
   const assignments = useMyAssignments(group && !frozen ? groupId : null)
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'assignments' ? 'assignments' : 'lessons'
+  const quizzes = useMyQuizzes()
+  const groupQuizzes = (quizzes.data ?? []).filter((q) => q.group_id === groupId)
+  const openQuizzes = groupQuizzes.filter((q) => q.state === 'open' || q.state === 'in_progress').length
+  const tabParam = params.get('tab')
+  const tab = tabParam === 'assignments' || tabParam === 'quizzes' ? tabParam : 'lessons'
   const openCount = (assignments.data ?? []).filter(
     (a) => a.can_submit && (a.state === 'not_submitted' || a.state === 'returned'),
   ).length
@@ -82,12 +88,25 @@ export function StudentGroupPage() {
                   <TabsTrigger value="assignments">
                     {t('assignments.my')}
                     {openCount > 0 && (
-                      <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[11px] text-primary-foreground tabular">
+                      <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[11px] text-primary-fg tabular">
                         {openCount}
                       </span>
                     )}
                   </TabsTrigger>
+                  <TabsTrigger value="quizzes">
+                    {t('quizzes.my')}
+                    {openQuizzes > 0 && (
+                      <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[11px] text-primary-fg tabular">
+                        {openQuizzes}
+                      </span>
+                    )}
+                  </TabsTrigger>
                 </TabsList>
+                <TabsContent value="quizzes">
+                  <DataState query={quizzes} isEmpty={false} skeleton={<RowsSkeleton rows={3} className="h-16" />}>
+                    <MyQuizList items={groupQuizzes} emptyTitle={t('quizzes.emptyMy')} />
+                  </DataState>
+                </TabsContent>
                 <TabsContent value="assignments">
                   <DataState query={assignments} isEmpty={false} skeleton={<RowsSkeleton rows={3} className="h-16" />}>
                     <AssignmentList items={assignments.data ?? []} emptyTitle={t('assignments.empty')} />

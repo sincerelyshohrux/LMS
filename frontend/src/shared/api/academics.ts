@@ -199,6 +199,7 @@ export interface GroupInput {
   start_date: string
   end_date: string | null
   status?: GroupStatus
+  monthly_fee?: number
 }
 
 export function useCreateGroup() {
@@ -242,8 +243,10 @@ function useGroupMutation<V, R>(groupId: string, fn: (vars: V) => Promise<R>) {
 }
 
 export const useAddMember = (groupId: string) =>
-  useGroupMutation(groupId, async (studentId: string) =>
-    (await api.post<Member>(`/groups/${groupId}/students`, { student_id: studentId })).data,
+  useGroupMutation(
+    groupId,
+    async (studentId: string) =>
+      (await api.post<Member>(`/groups/${groupId}/students`, { student_id: studentId })).data,
   )
 
 export const useUpdateMember = (groupId: string) =>
@@ -261,8 +264,10 @@ export function useGroupLessons(groupId: string) {
 }
 
 export const useReleaseLesson = (groupId: string) =>
-  useGroupMutation(groupId, async (lessonId: string) =>
-    (await api.post<GroupLesson[]>(`/groups/${groupId}/releases`, { lesson_id: lessonId })).data,
+  useGroupMutation(
+    groupId,
+    async (lessonId: string) =>
+      (await api.post<GroupLesson[]>(`/groups/${groupId}/releases`, { lesson_id: lessonId })).data,
   )
 
 export function useGroupProgress(groupId: string) {

@@ -74,3 +74,8 @@ export function formatBytes(bytes: number): string {
   const shown = value >= 10 ? Math.round(value) : Number(value.toFixed(1))
   return `${shown} ${units[unit]}`
 }
+
+/** "1 250 000 so'm": whole so'm with space-grouped thousands. */
+export function formatMoney(amount: number): string {
+  return `${String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`
+}

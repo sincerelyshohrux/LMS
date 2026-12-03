@@ -10,6 +10,8 @@ lessons, groups, membership, lesson releases, progress, group-level scope) done.
 (assignments: versioned submissions, grading, return for rework, teacher review queue) done.
 Phase 5 (attendance: daily marks, past-day edit rule, per-student percentages) done.
 Phase 6 (owner dashboard: centre overview and teacher KPIs next to the activity feed) done.
+Phase 7 (payments: monthly invoices per group fee, payments, discounts, voiding) done.
+Phase 8 (quizzes: timed attempts with auto-grading, question editor, results) done.
 
 ## Quick start (Docker)
 
@@ -120,9 +122,12 @@ backend/app/
     media/      uploads to S3 storage, verification, signed URLs, lesson video and materials
     assignments/ assignments, versioned submissions, grading, return for rework, review queue
     attendance/ daily attendance sessions and marks, group matrix, student percentages
+    payments/   monthly invoices, payments, discounts, cancellation and voiding
+    quizzes/    quizzes, questions, timed attempts, auto-grading and results
     audit/      audit_logs and login_history (read-only API)
   cli.py      create-owner, sync-permissions, seed, generate-password, init-storage
-  worker.py   ARQ worker (daily purge of expired refresh tokens, hourly purge of stale uploads)
+  worker.py   ARQ worker (daily purge of expired refresh tokens, hourly purge of stale uploads,
+              daily monthly-invoice run)
 ```
 
 Key decisions:
@@ -201,6 +206,33 @@ Key decisions:
   plus anyone already marked that day, so students who left keep their history. Percentage =
   (present + late) / (present + late + absent); excused marks do not count. Every change is
   written to the audit log as `attendance.mark`.
+- **Payments.** A group has a `monthly_fee` (whole so'm, 0 = free). Invoices are issued per
+  (student, group, month) for active members of active groups whose fee is above zero; frozen
+  members and students who joined after the month ended are skipped. The worker runs the
+  current month daily at 06:30 Tashkent (idempotent, so it catches up after downtime); staff
+  with `invoice.manage` may also issue a month (up to next month) or a single invoice by hand,
+  e.g. for a late joiner. An invoice copies the fee, so later fee changes never rewrite it; a
+  discount lowers what is due but never below what is already paid. Payments (`cash`, `card`,
+  `transfer`) never exceed what is left; the invoice row is locked while one is recorded.
+  Nothing financial is deleted: invoices are cancelled (only while nothing is paid; a
+  cancelled month may be re-issued by hand) and payments voided, both with a reason and an
+  audit entry. Permissions: `payment.view`, `payment.create`, `invoice.manage`
+  (administrators) and `payment.void` (head administrator and owner). Existing databases keep
+  their editable roles as they are, so the owner grants these permissions to the
+  Administrator role on the Roles page. Students see their own invoices and live payments in
+  the cabinet (`GET /me/billing`), without staff names.
+- **Quizzes.** A quiz belongs to a group and has a window (`opens_at` optional, `closes_at`),
+  an optional time limit (1-600 minutes), 1-20 attempts, optional question shuffling and a
+  reveal rule for correct answers (`never`, `after_close`, `immediately`). Questions are
+  single choice, multiple choice (all-or-nothing) or short text (compared after trimming,
+  collapsing spaces and case-folding against a list of accepted answers). Questions can only
+  be edited while the quiz is a draft; a quiz that students took can no longer be unpublished
+  or deleted. An attempt expires at `min(closes_at, started_at + time limit)`; answers are
+  autosaved, a submission up to 30 s late is still accepted, and an expired attempt is graded
+  from its saved answers the next time it is read. Correct answers never leave the API while
+  an attempt is open. The student timer uses the server clock (`server_time`). Permission:
+  `quiz.manage` (teachers; existing databases grant it on the Roles page), results need
+  `group.view` within the data scope.
 - **Owner dashboard.** `GET /dashboard/overview` and `GET /dashboard/teachers`
   (`dashboard.view`, optional `days` window and, for centre-wide viewers, `branch_id`; the
   data scope always applies). The activity feed (`/audit-logs`, filterable by staff member,

@@ -37,6 +37,7 @@ const schema = z
     start_date: z.string().min(1, 'errors.VALIDATION_ERROR'),
     end_date: z.string(),
     status: z.enum(STATUSES),
+    monthly_fee: z.string().refine((v) => /^\d{0,9}$/.test(v.replace(/\s/g, '')), 'errors.VALIDATION_ERROR'),
   })
   .refine((v) => !v.end_date || v.end_date >= v.start_date, {
     path: ['end_date'],
@@ -89,6 +90,7 @@ export function GroupFormDialog({
       start_date: todayTashkent(),
       end_date: '',
       status: 'planned',
+      monthly_fee: '',
     },
   })
   const slots = useFieldArray({ control: form.control, name: 'schedule' })
@@ -108,6 +110,7 @@ export function GroupFormDialog({
       start_date: group?.start_date ?? todayTashkent(),
       end_date: group?.end_date ?? '',
       status: group?.status ?? 'planned',
+      monthly_fee: group?.monthly_fee ? String(group.monthly_fee) : '',
     })
   }, [open, group, me, form])
 
@@ -126,6 +129,7 @@ export function GroupFormDialog({
   const teachers = (staff.data?.items ?? []).filter((u) => u.user_type === 'staff')
 
   async function onSubmit(v: FormValues) {
+    const fee = Number(v.monthly_fee.replace(/\s/g, '') || 0)
     const schedule = v.schedule.map((s) => ({
       weekday: Number(s.weekday),
       start_time: s.start_time,
@@ -143,6 +147,7 @@ export function GroupFormDialog({
             start_date: v.start_date,
             end_date: v.end_date || null,
             status: v.status,
+            monthly_fee: fee,
           },
         })
       } else {
@@ -153,6 +158,7 @@ export function GroupFormDialog({
           schedule,
           start_date: v.start_date,
           end_date: v.end_date || null,
+          monthly_fee: fee,
         }
         if (canPickBranch) input.branch_id = v.branch_id
         saved = await create.mutateAsync(input)
@@ -262,6 +268,20 @@ export function GroupFormDialog({
           error={msg(errors.end_date?.message)}
         >
           <Input id="g-end" type="date" aria-invalid={Boolean(errors.end_date)} {...form.register('end_date')} />
+        </Field>
+        <Field
+          label={t('groups.monthlyFee')}
+          htmlFor="g-fee"
+          error={msg(errors.monthly_fee?.message)}
+          hint={t('groups.monthlyFeeHint')}
+        >
+          <Input
+            id="g-fee"
+            inputMode="numeric"
+            placeholder="0"
+            aria-invalid={Boolean(errors.monthly_fee)}
+            {...form.register('monthly_fee')}
+          />
         </Field>
         {editing && (
           <Field label={t('groups.status')} htmlFor="g-status">

@@ -14,6 +14,7 @@ import { Avatar, Card } from '@/shared/ui/primitives'
 import { AssignmentList } from './AssignmentList'
 import { CabinetShell } from './CabinetShell'
 import { MyAttendance } from './MyAttendance'
+import { MyBilling } from './MyBilling'
 
 function ProfileRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
@@ -132,6 +133,8 @@ export function CabinetPage() {
       </section>
 
       <MyAttendance />
+
+      <MyBilling />
     </CabinetShell>
   )
 }

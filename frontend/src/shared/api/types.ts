@@ -220,6 +220,7 @@ export interface Group {
   start_date: string
   end_date: string | null
   status: GroupStatus
+  monthly_fee: number
   students_count: number
   released_count: number
   lessons_total: number
@@ -471,4 +472,156 @@ export interface TeacherKpi {
   ungraded: number
   attendance_on_time: Ratio
   releases_vs_plan: Ratio
+}
+
+// -- payments ----------------------------------------------------------------
+
+export type PaymentMethod = 'cash' | 'card' | 'transfer'
+export type InvoiceStatus = 'unpaid' | 'partial' | 'paid' | 'cancelled'
+
+export interface PaymentRow {
+  id: UUID
+  invoice_id: UUID
+  amount: number
+  method: PaymentMethod
+  paid_at: string
+  received_by: PersonBrief | null
+  note: string | null
+  voided_at: string | null
+  voided_by: PersonBrief | null
+  void_reason: string | null
+}
+
+export interface Invoice {
+  id: UUID
+  student: PersonBrief
+  group: { id: UUID; name: string }
+  period: string
+  amount: number
+  discount: number
+  due: number
+  paid: number
+  remaining: number
+  status: InvoiceStatus
+  note: string | null
+  created_at: string
+  cancelled_at: string | null
+  cancel_reason: string | null
+}
+
+export interface InvoiceDetail extends Invoice {
+  payments: PaymentRow[]
+}
+
+export interface InvoiceSummary {
+  period: string | null
+  invoices: number
+  due: number
+  paid: number
+  outstanding: number
+  unpaid: number
+  partial: number
+  fully_paid: number
+}
+
+export interface MyBilling {
+  outstanding: number
+  invoices: InvoiceDetail[]
+}
+
+// -- quizzes -----------------------------------------------------------------
+
+export type QuizStatus = 'draft' | 'published'
+export type QuestionKind = 'single' | 'multiple' | 'text'
+export type QuizReveal = 'never' | 'after_close' | 'immediately'
+export type MyQuizState = 'upcoming' | 'open' | 'in_progress' | 'done' | 'closed'
+export type QuizAnswer = string | string[]
+
+export interface QuizOption {
+  id: string
+  text: string
+  correct: boolean | null
+}
+
+export interface QuizQuestion {
+  id: UUID
+  position: number
+  kind: QuestionKind
+  prompt: string
+  points: number
+  options: QuizOption[]
+  accepted_answers: string[] | null
+}
+
+export interface Quiz {
+  id: UUID
+  group_id: UUID
+  group_name: string
+  title: string
+  description: string
+  opens_at: string | null
+  closes_at: string
+  time_limit_minutes: number | null
+  max_attempts: number
+  shuffle_questions: boolean
+  reveal: QuizReveal
+  status: QuizStatus
+  published_at: string | null
+  questions_count: number
+  max_score: number
+  created_at: string
+  students_done: number
+  students_total: number
+}
+
+export interface QuizDetail extends Quiz {
+  questions: QuizQuestion[]
+}
+
+export interface AttemptBrief {
+  id: UUID
+  attempt_no: number
+  started_at: string
+  expires_at: string
+  submitted_at: string | null
+  score: number | null
+  max_score: number
+}
+
+export interface QuestionResult {
+  question_id: UUID
+  answer: QuizAnswer | null
+  correct: boolean
+  points: number
+}
+
+export interface QuizAttempt extends AttemptBrief {
+  quiz_id: UUID
+  student: PersonBrief
+  questions: QuizQuestion[]
+  answers: Record<string, QuizAnswer>
+  results: QuestionResult[] | null
+  server_time: string
+}
+
+export interface QuizResultRow {
+  student: PersonBrief
+  membership_status: MembershipStatus | null
+  attempts: number
+  best_score: number | null
+  last_submitted_at: string | null
+  in_progress: boolean
+  best_attempt_id: UUID | null
+}
+
+export interface MyQuiz extends Omit<Quiz, 'students_done' | 'students_total'> {
+  state: MyQuizState
+  attempts_used: number
+  best_score: number | null
+  open_attempt_id: UUID | null
+  can_start: boolean
+}
+
+export interface MyQuizDetail extends MyQuiz {
+  attempts: AttemptBrief[]
 }
