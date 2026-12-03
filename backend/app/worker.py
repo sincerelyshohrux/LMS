@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker
 from app.core.logging import configure_logging
 from app.core.redis import VIDEO_QUEUE
+from app.modules.audit.partitions import apply_retention, ensure_partitions
 from app.modules.auth.models import RefreshToken
 from app.modules.media.service import purge_stale_uploads
 from app.modules.media.storage import get_storage
@@ -62,8 +63,26 @@ async def transcode_video(_: dict[str, Any], media_id: str) -> str:
     return await process_video(uuid.UUID(media_id), get_storage())
 
 
+async def maintain_audit_partitions(_: dict[str, Any]) -> dict[str, list[str]]:
+    """Create upcoming monthly audit partitions, then drop months past retention."""
+    async with get_sessionmaker()() as session:
+        created = await ensure_partitions(session)
+        dropped = await apply_retention(session)
+    return {"created": created, "dropped": dropped}
+
+
 async def startup(_: dict[str, Any]) -> None:
     configure_logging(get_settings().log_level)
+
+
+async def housekeeping_startup(ctx: dict[str, Any]) -> None:
+    await startup(ctx)
+    try:
+        # Partitions must exist before the month starts; do not wait for the nightly run.
+        async with get_sessionmaker()() as session:
+            await ensure_partitions(session)
+    except Exception:
+        logger.exception("could not prepare audit partitions")
 
 
 async def shutdown(_: dict[str, Any]) -> None:
@@ -77,6 +96,7 @@ class WorkerSettings:
         purge_stale_media,
         issue_monthly_invoices,
         sweep_video_queue,
+        maintain_audit_partitions,
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(purge_expired_refresh_tokens, hour={3}, minute={0}),  # type: ignore[arg-type]
@@ -84,8 +104,9 @@ class WorkerSettings:
         # 01:30 UTC = 06:30 Tashkent, daily: the 1st issues the month, later runs catch up.
         cron(issue_monthly_invoices, hour={1}, minute={30}),  # type: ignore[arg-type]
         cron(sweep_video_queue, minute=set(range(0, 60, 10))),  # type: ignore[arg-type]
+        cron(maintain_audit_partitions, hour={2}, minute={30}),  # type: ignore[arg-type]
     ]
-    on_startup = startup
+    on_startup = housekeeping_startup
     on_shutdown = shutdown
 
 

@@ -402,6 +402,16 @@ async def cmd_init_storage() -> None:
     print(f"Bucket '{settings.s3_bucket}' ready (CORS: {', '.join(settings.cors_origins)})")
 
 
+async def cmd_audit_partitions() -> None:
+    from app.modules.audit.partitions import apply_retention, ensure_partitions
+
+    async with get_sessionmaker()() as session:
+        created = await ensure_partitions(session)
+        dropped = await apply_retention(session)
+    print(f"Created partitions: {', '.join(created) or 'none'}")
+    print(f"Dropped by retention: {', '.join(dropped) or 'none'}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -413,6 +423,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("seed", help="Create demo data (not in production)")
     sub.add_parser("init-storage", help="Create the media bucket and its CORS rules")
     sub.add_parser("generate-password", help="Print a strong human-readable password")
+    sub.add_parser("audit-partitions", help="Create upcoming audit partitions, apply retention")
     args = parser.parse_args(argv)
 
     async def run() -> None:
@@ -427,6 +438,8 @@ def main(argv: list[str] | None = None) -> None:
                 await cmd_init_storage()
             elif args.command == "generate-password":
                 print(generate_password())
+            elif args.command == "audit-partitions":
+                await cmd_audit_partitions()
         finally:
             await dispose_engine()
 

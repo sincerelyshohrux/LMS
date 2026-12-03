@@ -425,6 +425,7 @@ export const ru = {
       'assignment.update': 'Изменил(а) задание',
       'assignment.delete': 'Удалил(а) задание',
       'media.reprocess': 'Отправил(а) видео на повторную обработку',
+      'audit.retention': 'Удалены старые месяцы журнала (срок хранения)',
       'quiz.create': 'Создал(а) тест',
       'quiz.update': 'Изменил(а) тест',
       'quiz.delete': 'Удалил(а) тест',

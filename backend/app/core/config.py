@@ -70,6 +70,11 @@ class Settings(BaseSettings):
     media_transcode_timeout_seconds: int = Field(default=4 * 3600, ge=60)
     media_transcode_max_attempts: int = Field(default=3, ge=1, le=10)
     media_transcode_concurrency: int = Field(default=1, ge=1, le=8)
+    # audit_logs and login_history are partitioned by month. The worker keeps this many
+    # future months ready and drops months older than the retention windows (0 = keep all).
+    audit_partitions_ahead: int = Field(default=3, ge=1, le=24)
+    audit_retention_months: int = Field(default=24, ge=0)
+    login_history_retention_months: int = Field(default=12, ge=0)
 
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":

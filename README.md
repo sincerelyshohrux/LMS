@@ -14,36 +14,107 @@ Phase 7 (payments: monthly invoices per group fee, payments, discounts, voiding)
 Phase 8 (quizzes: timed attempts with auto-grading, question editor, results) done.
 Phase 9 (video: HLS transcoding in several qualities, poster images, adaptive player) done.
 Phase 10 (Russian UI with a language switcher) done.
+Phase 11 (audit log: monthly partitions and retention) done.
 
-## Quick start (Docker)
+## How to run (macOS, step by step)
+
+Everything runs in Docker: PostgreSQL, Redis, S3 storage, the API, two background workers
+and the frontend. Nothing else needs to be installed for a normal run.
+
+**1. Install once**
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Apple silicon or Intel)
+- Git (`xcode-select --install` if `git` is missing)
+
+**2. Get the code**
+
+```bash
+git clone <repository-url> LMS
+```
+
+```bash
+cd LMS
+```
+
+**3. Start Docker Desktop**, wait until it says "running" (or from the terminal):
+
+```bash
+open -a Docker
+```
+
+**4. Build and start everything** (the first build takes a few minutes):
 
 ```bash
 docker compose up -d --build
 ```
 
-- App: http://localhost:5173 (Vite dev server; proxies `/api` to the API container)
-- Workers: `worker` (housekeeping cron jobs) and `transcoder` (lesson videos to HLS with
-  ffmpeg, which the backend image includes).
+Check that all services are up (`api` becomes healthy after migrations run):
 
-The API container runs `alembic upgrade head` and `python -m app.cli sync-permissions` on start.
+```bash
+docker compose ps
+```
 
-- API: http://localhost:8000/api/v1
-- Object storage (S3 API): http://localhost:9000, console http://localhost:9001
-  (`lms-local` / `lms-local-secret`). The API creates the `lms-media` bucket and its CORS
-  rules on start (`python -m app.cli init-storage`).
-- Swagger: http://localhost:8000/docs (click **Authorize** and paste an access token)
+**5. Add demo data** (owner / admin / teacher / student, password `demo-pass-2026`):
 
-Create the first owner (password is prompted, never passed as an argument):
+```bash
+docker compose exec api python -m app.cli seed
+```
+
+Or create a real owner account instead (the password is asked for, never passed on the
+command line):
 
 ```bash
 docker compose exec api python -m app.cli create-owner --full-name "Ali Valiyev" --username ali
 ```
 
-Demo data for local development (owner / admin / teacher / student, password `demo-pass-2026`):
+**6. Open the app:** http://localhost:5173 and sign in (for the demo: username `owner`,
+password `demo-pass-2026`).
+
+| What | Where |
+|---|---|
+| App (frontend) | http://localhost:5173 |
+| API | http://localhost:8000/api/v1 |
+| Swagger (API docs) | http://localhost:8000/docs (click **Authorize**, paste an access token) |
+| Storage console | http://localhost:9001 (`lms-local` / `lms-local-secret`) |
+
+On start the API runs `alembic upgrade head`, `python -m app.cli sync-permissions` and
+`python -m app.cli init-storage` (bucket and CORS rules) by itself.
+
+**Everyday commands**
+
+Follow the logs (Ctrl+C to stop following):
 
 ```bash
-docker compose exec api python -m app.cli seed
+docker compose logs -f api worker transcoder
 ```
+
+Stop everything (data is kept):
+
+```bash
+docker compose down
+```
+
+Start again later:
+
+```bash
+docker compose up -d
+```
+
+After `git pull`, rebuild so new dependencies and migrations are applied:
+
+```bash
+docker compose up -d --build
+```
+
+Start over with an empty database and storage (deletes all local data):
+
+```bash
+docker compose down -v
+```
+
+Services: `postgres`, `redis`, `storage` (S3-compatible), `api`, `worker` (cron jobs:
+invoices, cleanup, audit partitions), `transcoder` (lesson videos to HLS with ffmpeg, which
+the backend image includes) and `frontend` (Vite dev server; proxies `/api` to the API).
 
 ## Frontend without Docker
 
@@ -124,6 +195,9 @@ RustFS (S3 storage).
 | `MEDIA_TRANSCODE_TIMEOUT_SECONDS` | `14400` | per ffmpeg run; stalled jobs are rescued after this |
 | `MEDIA_TRANSCODE_MAX_ATTEMPTS` | `3` | then the video is marked `failed` (staff can retry) |
 | `MEDIA_TRANSCODE_CONCURRENCY` | `1` | videos one transcoder process encodes at once |
+| `AUDIT_PARTITIONS_AHEAD` | `3` | future months of audit/login partitions kept ready |
+| `AUDIT_RETENTION_MONTHS` | `24` | audit log months kept besides the current one (`0` = forever) |
+| `LOGIN_HISTORY_RETENTION_MONTHS` | `12` | login history months kept (`0` = forever) |
 
 ## Architecture notes
 
@@ -285,3 +359,12 @@ Key decisions:
   teacher's open groups; attendance on time = scheduled days before today in the window whose
   attendance was first saved on that Tashkent day / those days; releases vs plan = released /
   min(held sessions, course lessons) over active groups.
+- **Audit log partitions and retention.** `audit_logs` and `login_history` are partitioned
+  by UTC month (`audit_logs_p2026_12`, ...) plus a `_default` partition, so inserts never
+  fail. The worker creates the next `AUDIT_PARTITIONS_AHEAD` months on start and nightly
+  (02:30 UTC); rows that fell into the default partition are moved into proper months
+  (detach, create, re-insert with the same ids). Retention drops whole months older than
+  the window. That is the only way rows ever leave these tables (the append-only trigger
+  still rejects UPDATE/DELETE on every partition), and each drop is itself audit-logged as
+  `audit.retention`. Run it by hand with
+  `docker compose exec api python -m app.cli audit-partitions`.

@@ -403,6 +403,7 @@ export const uz = {
       'assignment.update': 'Topshiriqni tahrirladi',
       'assignment.delete': "Topshiriqni o'chirdi",
       'media.reprocess': 'Videoni qayta ishlashga yubordi',
+      'audit.retention': "Eski jurnal oylarini o'chirdi (saqlash muddati)",
       'quiz.create': 'Test yaratdi',
       'quiz.update': 'Testni tahrirladi',
       'quiz.delete': "Testni o'chirdi",
