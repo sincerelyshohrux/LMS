@@ -292,11 +292,7 @@ export interface MyLesson {
 // ---------------------------------------------------------------------------
 
 export type MediaPurpose =
-  | 'lesson_video'
-  | 'lesson_material'
-  | 'assignment_attachment'
-  | 'submission_file'
-  | 'reward_image'
+  'lesson_video' | 'lesson_material' | 'assignment_attachment' | 'submission_file' | 'reward_image'
 
 export interface MediaFile {
   id: UUID
@@ -483,6 +479,14 @@ export interface DashboardOverview {
   attendance: Ratio
 }
 
+export interface TrendMonth {
+  month: string
+  revenue: number | null
+  invoiced: number | null
+  attendance: number | null
+  coins_earned: number
+}
+
 export interface TeacherKpi {
   teacher_id: UUID
   full_name: string
@@ -498,6 +502,18 @@ export interface TeacherKpi {
 // -- payments ----------------------------------------------------------------
 
 export type PaymentMethod = 'cash' | 'card' | 'transfer'
+
+export interface ReminderSettings {
+  enabled: boolean
+  day: number
+  repeat_days: number
+}
+
+export interface DebtorsSummary {
+  total_debt: number
+  debtors: number
+  top: { student: PersonRef; debt: number; months: number }[]
+}
 export type InvoiceStatus = 'unpaid' | 'partial' | 'paid' | 'cancelled'
 
 export interface PaymentRow {
@@ -650,7 +666,7 @@ export interface MyQuizDetail extends MyQuiz {
 // --- Coins and rewards (Phase 12) ------------------------------------------
 
 export type CoinKind = 'award' | 'revoke' | 'redeem' | 'refund'
-export type CoinReason = 'homework' | 'attendance' | 'activity' | 'other'
+export type CoinReason = 'homework' | 'attendance' | 'activity' | 'quiz' | 'other'
 export type RedemptionStatus = 'pending' | 'issued' | 'rejected' | 'cancelled'
 
 export interface PersonRef {
@@ -670,6 +686,16 @@ export interface CoinTx {
   created_at: string
   revoked: boolean
   reward_title: string | null
+  /** Given by the system under the automatic rules. */
+  auto: boolean
+}
+
+export interface AutoCoinRules {
+  attendance: number
+  homework: number
+  homework_percent: number
+  quiz: number
+  quiz_percent: number
 }
 
 export interface MemberCoins {
@@ -762,6 +788,7 @@ export type NotificationKind =
   | 'redemption.new'
   | 'reward.issued'
   | 'reward.rejected'
+  | 'invoice.due'
 
 export interface AppNotification {
   id: string

@@ -60,6 +60,8 @@ from app.modules.quizzes.schemas import (
     QuizUpdate,
     StudentResultRow,
 )
+from app.modules.rewards import auto as auto_coins
+from app.modules.rewards.models import CoinReason
 from app.modules.users.models import User
 
 # Network latency allowance after an attempt's deadline.
@@ -148,7 +150,30 @@ async def _finalize_expired(session: AsyncSession, attempts: Sequence[QuizAttemp
     questions = await _questions(session, list({a.quiz_id for a in expired}))
     for a in expired:
         _finalize(a, {str(q.id): q for q in questions[a.quiz_id]}, a.expires_at)
+        quiz = await session.get(Quiz, a.quiz_id)
+        if quiz is not None:
+            await _quiz_coins(session, quiz, a)
     await session.commit()
+
+
+async def _quiz_coins(session: AsyncSession, quiz: Quiz, attempt: QuizAttempt) -> None:
+    """A good enough attempt earns the automatic quiz coins (once per quiz)."""
+    group = await session.get(Group, quiz.group_id)
+    rules = await auto_coins.active_rules(session, group) if group else None
+    if group is None or rules is None or not rules.quiz:
+        return
+    if not auto_coins.reached(attempt.score or 0, attempt.max_score, rules.quiz_percent):
+        return
+    await auto_coins.sync(
+        session,
+        group=group,
+        student_id=attempt.student_id,
+        source=f"quiz:{quiz.id}:{attempt.student_id}",
+        reason=CoinReason.QUIZ,
+        amount=rules.quiz,
+        earned=True,
+        note=quiz.title,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -803,6 +828,7 @@ async def submit_attempt(
             _finalize(attempt, questions, min(now, attempt.expires_at))
         else:  # too late: grade what was saved in time
             _finalize(attempt, questions, attempt.expires_at)
+        await _quiz_coins(session, quiz, attempt)
         await session.commit()
     revealed = _revealed(quiz, attempt, _now())
     return await _attempt_out(session, attempt, reveal=revealed, with_results=revealed)

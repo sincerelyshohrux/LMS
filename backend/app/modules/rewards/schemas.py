@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.modules.academics.schemas import PersonBrief
 
 CoinKindLiteral = Literal["award", "revoke", "redeem", "refund"]
-CoinReasonLiteral = Literal["homework", "attendance", "activity", "other"]
+CoinReasonLiteral = Literal["homework", "attendance", "activity", "quiz", "other"]
 RedemptionStatusLiteral = Literal["pending", "issued", "rejected", "cancelled"]
 
 
@@ -20,6 +20,16 @@ def _clean(value: str | None) -> str | None:
 
 class RewardSettings(BaseModel):
     enabled: bool
+
+
+class AutoCoinRules(BaseModel):
+    """Coins the system gives by itself; an amount of 0 switches that rule off."""
+
+    attendance: int = Field(0, ge=0, le=100)
+    homework: int = Field(0, ge=0, le=100)
+    homework_percent: int = Field(80, ge=1, le=100)
+    quiz: int = Field(0, ge=0, le=100)
+    quiz_percent: int = Field(80, ge=1, le=100)
 
 
 # --- Coins -----------------------------------------------------------------
@@ -47,6 +57,8 @@ class CoinTxOut(BaseModel):
     # For awards: whether it was taken back already.
     revoked: bool = False
     reward_title: str | None = None
+    # Given by the system under the automatic rules, not by a person.
+    auto: bool = False
 
 
 class MemberCoins(BaseModel):

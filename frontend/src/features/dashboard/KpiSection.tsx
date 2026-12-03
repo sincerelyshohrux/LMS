@@ -12,6 +12,8 @@ import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { cn } from '@/shared/lib/utils'
 import { Card, Field, Select, Skeleton, Table, Td, Th } from '@/shared/ui/primitives'
 
+import { TrendsSection } from './TrendsSection'
+
 const PERIODS = [7, 30, 90]
 
 function formatHours(t: TFunction, hours: number): string {
@@ -134,6 +136,8 @@ export function KpiSection() {
           {o && <RatioValue ratio={o.attendance} />}
         </Tile>
       </div>
+
+      <TrendsSection branchId={filters.branch_id} />
 
       <Card className="overflow-hidden">
         <div className="border-b border-border px-5 py-4">

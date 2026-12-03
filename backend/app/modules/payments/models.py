@@ -65,6 +65,8 @@ class Invoice(UUIDPkMixin, TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
+    # When the student was last reminded to pay it (see reminders.py).
+    reminded_at: Mapped[datetime | None]
 
 
 class Payment(UUIDPkMixin, TimestampMixin, Base):

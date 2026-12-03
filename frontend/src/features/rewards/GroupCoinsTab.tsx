@@ -101,7 +101,8 @@ function RecentAwards({ groupId, items, loading }: { groupId: string; items: Coi
                   </p>
                   {tx.note && <p className="truncate text-xs text-muted">«{tx.note}»</p>}
                   <p className="text-xs text-muted">
-                    {tx.created_by?.full_name} · <span className="tabular">{formatDateTime(tx.created_at)}</span>
+                    {tx.auto ? t('rewards.autoBy') : tx.created_by?.full_name} ·{' '}
+                    <span className="tabular">{formatDateTime(tx.created_at)}</span>
                   </p>
                 </div>
                 {tx.revoked && <Badge>{t('rewards.revoked')}</Badge>}

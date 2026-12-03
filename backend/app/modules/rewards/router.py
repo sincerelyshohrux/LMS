@@ -7,10 +7,12 @@ from app.core.db import get_session
 from app.core.deps import get_principal
 from app.core.pagination import Page, PageParams, page_params
 from app.core.permissions import Principal, require_permission
+from app.modules.rewards import auto as auto_coins
 from app.modules.rewards import leaderboard as boards
 from app.modules.rewards import service
 from app.modules.rewards.models import RedemptionStatus
 from app.modules.rewards.schemas import (
+    AutoCoinRules,
     CoinAward,
     CoinTxOut,
     DecisionIn,
@@ -47,6 +49,24 @@ async def put_settings(
     session: AsyncSession = Depends(get_session),
 ) -> RewardSettings:
     return await service.set_reward_settings(session, principal, data)
+
+
+@rewards_router.get("/rewards/auto-rules", response_model=AutoCoinRules)
+async def get_auto_rules(
+    _: Principal = Depends(require_permission("reward.manage")),
+    session: AsyncSession = Depends(get_session),
+) -> AutoCoinRules:
+    """Coins the system gives by itself for attendance, homework and quizzes."""
+    return await auto_coins.get_rules(session)
+
+
+@rewards_router.put("/rewards/auto-rules", response_model=AutoCoinRules)
+async def put_auto_rules(
+    data: AutoCoinRules,
+    principal: Principal = Depends(require_permission("reward.manage")),
+    session: AsyncSession = Depends(get_session),
+) -> AutoCoinRules:
+    return await auto_coins.set_rules(session, principal, data)
 
 
 # --- Coins -------------------------------------------------------------------

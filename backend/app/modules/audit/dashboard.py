@@ -17,9 +17,10 @@ branch. Window-based figures look back `days` days (Tashkent calendar for attend
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, Date, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import Principal
@@ -38,7 +39,15 @@ from app.modules.academics.schedule import TASHKENT, scheduled_dates, sessions_h
 from app.modules.access.models import DataScope, UserType
 from app.modules.assignments.models import Assignment, Submission, SubmissionStatus
 from app.modules.attendance.models import AttendanceMark, AttendanceSession
-from app.modules.audit.schemas import DashboardOverview, Ratio, TeacherKpi
+from app.modules.audit.schemas import (
+    DashboardOverview,
+    DashboardTrends,
+    Ratio,
+    TeacherKpi,
+    TrendMonth,
+)
+from app.modules.payments.models import Invoice, Payment
+from app.modules.rewards.models import CoinKind, CoinTransaction
 from app.modules.users.models import User
 
 
@@ -294,3 +303,98 @@ async def _attendance_and_releases(
         total = int(course_lessons.get(g.course_id, 0))
         a.released += int(released.get(g.id, 0))
         a.expected += min(sessions_held(g.schedule, g.start_date, g.end_date), total)
+
+
+# ---------------------------------------------------------------------------
+# Monthly trends
+# ---------------------------------------------------------------------------
+
+
+def _months_back(months: int) -> list[date]:
+    first = _today().replace(day=1)
+    out = [first]
+    for _ in range(months - 1):
+        first = (first - timedelta(days=1)).replace(day=1)
+        out.append(first)
+    return out[::-1]
+
+
+def _local_month(column: Any) -> Any:
+    """The Tashkent calendar month (first day) of a timestamptz column."""
+    return cast(func.date_trunc("month", func.timezone("Asia/Tashkent", column)), Date)
+
+
+async def trends(
+    session: AsyncSession, principal: Principal, branch_id: uuid.UUID | None, months: int
+) -> DashboardTrends:
+    """Per month: revenue, invoiced, attendance and coins earned, oldest first."""
+    scope = _scope(principal, branch_id)
+    periods = _months_back(months)
+    start = periods[0]
+    start_at = datetime.combine(start, time.min, tzinfo=TASHKENT)
+
+    revenue: dict[date, int] = {}
+    invoiced: dict[date, int] = {}
+    money = principal.has("payment.view")
+    if money:
+        month = _local_month(Payment.paid_at).label("m")
+        revenue = {
+            m: int(v)
+            for m, v in await session.execute(
+                select(month, func.sum(Payment.amount))
+                .join(Invoice, Invoice.id == Payment.invoice_id)
+                .join(Group, Group.id == Invoice.group_id)
+                .where(scope.groups, Payment.voided_at.is_(None), Payment.paid_at >= start_at)
+                .group_by(month)
+            )
+        }
+        invoiced = {
+            m: int(v)
+            for m, v in await session.execute(
+                select(Invoice.period, func.sum(Invoice.amount - Invoice.discount))
+                .join(Group, Group.id == Invoice.group_id)
+                .where(scope.groups, Invoice.cancelled_at.is_(None), Invoice.period >= start)
+                .group_by(Invoice.period)
+            )
+        }
+
+    day_month = cast(func.date_trunc("month", AttendanceSession.session_date), Date).label("m")
+    marks: dict[date, dict[str, int]] = {}
+    for m, status, n in await session.execute(
+        select(day_month, AttendanceMark.status, func.count())
+        .join(AttendanceSession, AttendanceSession.id == AttendanceMark.session_id)
+        .join(Group, Group.id == AttendanceSession.group_id)
+        .where(scope.groups, AttendanceSession.session_date >= start)
+        .group_by(day_month, AttendanceMark.status)
+    ):
+        marks.setdefault(m, {})[status] = int(n)
+
+    coin_month = _local_month(CoinTransaction.created_at).label("m")
+    coins = {
+        m: int(v)
+        for m, v in await session.execute(
+            select(coin_month, func.sum(CoinTransaction.amount))
+            .join(Group, Group.id == CoinTransaction.group_id)
+            .where(
+                scope.groups,
+                CoinTransaction.kind.in_([CoinKind.AWARD, CoinKind.REVOKE]),
+                CoinTransaction.created_at >= start_at,
+            )
+            .group_by(coin_month)
+        )
+    }
+
+    out: list[TrendMonth] = []
+    for m in periods:
+        counts = marks.get(m, {})
+        attended = counts.get("present", 0) + counts.get("late", 0)
+        out.append(
+            TrendMonth(
+                month=m,
+                revenue=revenue.get(m, 0) if money else None,
+                invoiced=invoiced.get(m, 0) if money else None,
+                attendance=ratio(attended, attended + counts.get("absent", 0)).percent,
+                coins_earned=coins.get(m, 0),
+            )
+        )
+    return DashboardTrends(months=out)

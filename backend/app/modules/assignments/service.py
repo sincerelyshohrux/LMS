@@ -56,6 +56,8 @@ from app.modules.media.models import MediaFile, MediaPurpose, MediaStatus
 from app.modules.media.schemas import MediaOut
 from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import notify
+from app.modules.rewards import auto as auto_coins
+from app.modules.rewards.models import CoinReason
 from app.modules.users.models import User
 
 
@@ -623,6 +625,18 @@ async def grade_submission(
         {"assignment": assignment.title, "score": data.score, "max_score": assignment.max_score},
         f"/cabinet/assignments/{assignment.id}",
     )
+    rules = await auto_coins.active_rules(session, group)
+    if rules is not None and rules.homework:
+        await auto_coins.sync(
+            session,
+            group=group,
+            student_id=submission.student_id,
+            source=f"hw:{assignment.id}:{submission.student_id}",
+            reason=CoinReason.HOMEWORK,
+            amount=rules.homework,
+            earned=auto_coins.reached(data.score, assignment.max_score, rules.homework_percent),
+            note=assignment.title,
+        )
     await session.commit()
     return (await _submission_outs(session, [submission]))[0]
 

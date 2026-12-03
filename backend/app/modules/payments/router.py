@@ -8,8 +8,9 @@ from app.core.db import get_session
 from app.core.deps import get_principal
 from app.core.pagination import Page, PageParams, page_params
 from app.core.permissions import Principal, require_permission
-from app.modules.payments import service
+from app.modules.payments import reminders, service
 from app.modules.payments.schemas import (
+    DebtorsSummary,
     GenerateIn,
     GenerateOut,
     InvoiceCreate,
@@ -21,6 +22,8 @@ from app.modules.payments.schemas import (
     MyBilling,
     PaymentCreate,
     ReasonIn,
+    ReminderSettings,
+    RemindOut,
 )
 
 payments_router = APIRouter(tags=["payments"])
@@ -57,6 +60,44 @@ async def invoices_summary(
 ) -> InvoiceSummary:
     """Totals for the filtered invoices (cancelled ones excluded; status filter ignored)."""
     return await service.summary(session, principal, filters)
+
+
+@payments_router.get("/invoices/debtors", response_model=DebtorsSummary)
+async def debtors(
+    branch_id: uuid.UUID | None = None,
+    limit: int = Query(5, ge=1, le=50),
+    principal: Principal = Depends(require_permission("payment.view")),
+    session: AsyncSession = Depends(get_session),
+) -> DebtorsSummary:
+    """Total debt in scope and the students who owe the most."""
+    return await reminders.debtors_summary(session, principal, branch_id, limit)
+
+
+@payments_router.get("/invoices/reminders", response_model=ReminderSettings)
+async def get_reminder_settings(
+    _: Principal = Depends(require_permission("payment.view")),
+    session: AsyncSession = Depends(get_session),
+) -> ReminderSettings:
+    return await reminders.get_settings(session)
+
+
+@payments_router.put("/invoices/reminders", response_model=ReminderSettings)
+async def put_reminder_settings(
+    data: ReminderSettings,
+    principal: Principal = Depends(require_permission("invoice.manage")),
+    session: AsyncSession = Depends(get_session),
+) -> ReminderSettings:
+    return await reminders.set_settings(session, principal, data)
+
+
+@payments_router.post("/invoices/remind", response_model=RemindOut)
+async def remind_debtors(
+    branch_id: uuid.UUID | None = None,
+    principal: Principal = Depends(require_permission("invoice.manage")),
+    session: AsyncSession = Depends(get_session),
+) -> RemindOut:
+    """Send every student in scope who owes money an in-app reminder now."""
+    return await reminders.remind_now(session, principal, branch_id)
 
 
 @payments_router.post("/invoices/generate", response_model=GenerateOut)

@@ -44,6 +44,7 @@ class CoinReason(StrEnum):
     HOMEWORK = "homework"
     ATTENDANCE = "attendance"
     ACTIVITY = "activity"
+    QUIZ = "quiz"  # automatic quiz coins only
     OTHER = "other"
 
 
@@ -54,7 +55,7 @@ class CoinTransaction(UUIDPkMixin, CreatedAtMixin, Base):
         CheckConstraint("kind IN ('award', 'revoke', 'redeem', 'refund')", name="kind"),
         CheckConstraint("(kind IN ('award', 'refund')) = (amount > 0)", name="sign_matches_kind"),
         CheckConstraint(
-            "reason IS NULL OR reason IN ('homework', 'attendance', 'activity', 'other')",
+            "reason IS NULL OR reason IN ('homework', 'attendance', 'activity', 'quiz', 'other')",
             name="reason",
         ),
         CheckConstraint("(kind = 'award') = (reason IS NOT NULL)", name="award_has_reason"),
@@ -63,6 +64,11 @@ class CoinTransaction(UUIDPkMixin, CreatedAtMixin, Base):
         Index("ix_coin_transactions_group_created", "group_id", "created_at"),
         # An award can be revoked once.
         Index("uq_coin_transactions_revokes_id", "revokes_id", unique=True),
+        Index(
+            "ix_coin_transactions_source",
+            "source",
+            postgresql_where=text("source IS NOT NULL"),
+        ),
     )
 
     student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
@@ -73,6 +79,8 @@ class CoinTransaction(UUIDPkMixin, CreatedAtMixin, Base):
     group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("groups.id"))
     redemption_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("reward_redemptions.id"))
     revokes_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("coin_transactions.id"))
+    # Automatic awards only: what earned them, e.g. "att:<session>:<student>" (see auto.py).
+    source: Mapped[str | None] = mapped_column(String(100))
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )

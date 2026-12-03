@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
@@ -73,6 +73,22 @@ class DashboardOverview(BaseModel):
     assignment_completion: Ratio
     # (present + late) / (present + late + absent) over marks in the window.
     attendance: Ratio
+
+
+class TrendMonth(BaseModel):
+    month: date  # first day of the month (Tashkent)
+    # Money received (payments not voided) and money billed (invoices not cancelled, after
+    # discounts). None when the viewer may not see payments.
+    revenue: int | None
+    invoiced: int | None
+    # (present + late) / (present + late + absent), percent; None when nothing was marked.
+    attendance: float | None
+    # Coins given minus coins taken back.
+    coins_earned: int
+
+
+class DashboardTrends(BaseModel):
+    months: list[TrendMonth]
 
 
 class TeacherKpi(BaseModel):

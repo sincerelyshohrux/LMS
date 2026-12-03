@@ -128,3 +128,29 @@ class InvoiceSummary(BaseModel):
 class MyBilling(BaseModel):
     outstanding: int
     invoices: list[InvoiceDetail]  # newest period first, cancelled hidden
+
+
+class ReminderSettings(BaseModel):
+    """Monthly "please pay" reminders to students who owe money."""
+
+    enabled: bool = False
+    # Day of the month from which this month's invoices are reminded about.
+    day: int = Field(5, ge=1, le=28)
+    # Remind again after this many days while the debt stays; 0 = only once.
+    repeat_days: int = Field(7, ge=0, le=31)
+
+
+class RemindOut(BaseModel):
+    students: int
+
+
+class Debtor(BaseModel):
+    student: PersonBrief
+    debt: int
+    months: int
+
+
+class DebtorsSummary(BaseModel):
+    total_debt: int
+    debtors: int
+    top: list[Debtor]

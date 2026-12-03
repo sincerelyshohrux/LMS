@@ -17,6 +17,7 @@ import { Button } from '@/shared/ui/button'
 import { Card, Field, Input, Select, Skeleton, Table, Td, Th } from '@/shared/ui/primitives'
 
 import { InvoiceDialog } from './InvoiceDialog'
+import { ReminderCard } from './ReminderCard'
 import { InvoiceStatusBadge, PeriodLabel } from './ui'
 
 const STATUSES: InvoiceStatus[] = ['unpaid', 'partial', 'paid', 'cancelled']
@@ -85,6 +86,8 @@ export function PaymentsPage() {
           )
         }
       />
+
+      <ReminderCard branchId={base.branch_id} />
 
       <Card className="flex flex-wrap items-end gap-3 p-4">
         <Field label={t('payments.month')} htmlFor="pay-month" className="w-44">

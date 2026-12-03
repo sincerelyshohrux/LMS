@@ -19,6 +19,7 @@ from app.modules.media.service import purge_stale_uploads
 from app.modules.media.storage import get_storage
 from app.modules.media.video import VIDEO_JOB, process_video, sweep_videos
 from app.modules.notifications.service import purge_old
+from app.modules.payments.reminders import run_daily as run_payment_reminders
 from app.modules.payments.service import generate_current_month
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,15 @@ async def issue_monthly_invoices(_: dict[str, Any]) -> int:
         created = await generate_current_month(session)
     logger.info("issued monthly invoices", extra={"created": created})
     return created
+
+
+async def send_payment_reminders(_: dict[str, Any]) -> int:
+    """Remind students who owe money (only when switched on in the payment settings)."""
+    async with get_sessionmaker()() as session:
+        sent = await run_payment_reminders(session)
+    if sent:
+        logger.info("sent payment reminders", extra={"students": sent})
+    return sent
 
 
 async def sweep_video_queue(_: dict[str, Any]) -> int:
@@ -113,6 +123,8 @@ class WorkerSettings:
         cron(sweep_video_queue, minute=set(range(0, 60, 10))),  # type: ignore[arg-type]
         cron(maintain_audit_partitions, hour={2}, minute={30}),  # type: ignore[arg-type]
         cron(purge_old_notifications, hour={3}, minute={30}),  # type: ignore[arg-type]
+        # 09:00 Tashkent, after the day's invoices exist.
+        cron(send_payment_reminders, hour={4}, minute={0}),  # type: ignore[arg-type]
     ]
     on_startup = housekeeping_startup
     on_shutdown = shutdown

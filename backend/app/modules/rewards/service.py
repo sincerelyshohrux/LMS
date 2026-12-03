@@ -191,6 +191,7 @@ async def _tx_outs(session: AsyncSession, txs: Sequence[CoinTransaction]) -> lis
             created_at=t.created_at,
             revoked=t.id in revoked,
             reward_title=titles.get(t.redemption_id) if t.redemption_id else None,
+            auto=t.source is not None,
         )
         for t in txs
     ]

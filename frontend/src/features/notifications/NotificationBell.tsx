@@ -1,4 +1,15 @@
-import { Bell, BookOpen, CheckCheck, ClipboardCheck, Coins, FileText, Gift, Undo2, type LucideIcon } from 'lucide-react'
+import {
+  Bell,
+  BookOpen,
+  CheckCheck,
+  ClipboardCheck,
+  Coins,
+  FileText,
+  Gift,
+  Undo2,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,7 +18,7 @@ import { useNavigate } from 'react-router'
 import { useMarkAllRead, useMarkRead, useNotifications, useUnreadCount } from '@/shared/api/notifications'
 import type { AppNotification, NotificationKind } from '@/shared/api/types'
 import { RowsSkeleton } from '@/shared/components/DataState'
-import { cn, formatRelative } from '@/shared/lib/utils'
+import { cn, formatMoney, formatRelative } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 
 const ICONS: Record<NotificationKind, LucideIcon> = {
@@ -19,6 +30,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   'redemption.new': Gift,
   'reward.issued': Gift,
   'reward.rejected': Gift,
+  'invoice.due': Wallet,
 }
 
 /** One line of text for a notification, rendered in the reader's language. */
@@ -28,6 +40,9 @@ function useText() {
     const data = { ...n.data }
     if (n.kind === 'coin.awarded' && typeof data.reason === 'string') {
       data.reason = t(`rewards.reasons.${data.reason}`)
+    }
+    if (n.kind === 'invoice.due' && typeof data.total === 'number') {
+      data.total = formatMoney(data.total)
     }
     const count = typeof data.amount === 'number' ? data.amount : undefined
     return t(`notifications.kinds.${n.kind.replace('.', '_')}`, { ...data, count, defaultValue: n.kind })

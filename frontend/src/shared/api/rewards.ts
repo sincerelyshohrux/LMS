@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api } from './client'
 import type {
+  AutoCoinRules,
   CoinReason,
   CoinTx,
   GroupBoard,
@@ -27,6 +28,22 @@ export function useRewardSettings() {
 
 export function useCoinsEnabled(): boolean {
   return useRewardSettings().data?.enabled ?? false
+}
+
+export function useAutoRules(enabled: boolean) {
+  return useQuery({
+    queryKey: ['rewards', 'auto-rules'],
+    queryFn: async () => (await api.get<AutoCoinRules>('/rewards/auto-rules')).data,
+    enabled,
+  })
+}
+
+export function useSetAutoRules() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: AutoCoinRules) => (await api.put<AutoCoinRules>('/rewards/auto-rules', data)).data,
+    onSuccess: (data) => qc.setQueryData(['rewards', 'auto-rules'], data),
+  })
 }
 
 export function useSetRewardSettings() {

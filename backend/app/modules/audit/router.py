@@ -11,6 +11,7 @@ from app.modules.audit import dashboard, service
 from app.modules.audit.schemas import (
     AuditLogOut,
     DashboardOverview,
+    DashboardTrends,
     LoginHistoryOut,
     StaffActivityOut,
     TeacherKpi,
@@ -127,3 +128,14 @@ async def dashboard_teachers(
 ) -> list[TeacherKpi]:
     """Per-teacher KPIs for teachers of open groups in scope (SPEC FIX-33)."""
     return await dashboard.teacher_kpis(session, principal, branch_id, days)
+
+
+@router.get("/dashboard/trends", response_model=DashboardTrends)
+async def dashboard_trends(
+    branch_id: uuid.UUID | None = None,
+    months: int = Query(6, ge=2, le=24),
+    principal: Principal = Depends(require_permission("dashboard.view")),
+    session: AsyncSession = Depends(get_session),
+) -> DashboardTrends:
+    """Monthly revenue, invoiced money, attendance and coins earned (oldest month first)."""
+    return await dashboard.trends(session, principal, branch_id, months)

@@ -1,7 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api } from './client'
-import type { Invoice, InvoiceDetail, InvoiceStatus, InvoiceSummary, MyBilling, Page, PaymentMethod } from './types'
+import type {
+  DebtorsSummary,
+  Invoice,
+  InvoiceDetail,
+  InvoiceStatus,
+  InvoiceSummary,
+  MyBilling,
+  Page,
+  PaymentMethod,
+  ReminderSettings,
+} from './types'
 
 export interface InvoiceFilters {
   period?: string
@@ -98,5 +108,38 @@ export function useMyBilling() {
   return useQuery({
     queryKey: ['billing', 'me'],
     queryFn: async () => (await api.get<MyBilling>('/me/billing')).data,
+  })
+}
+
+export function useDebtors(branchId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['invoices', 'debtors', branchId],
+    queryFn: async () =>
+      (await api.get<DebtorsSummary>('/invoices/debtors', { params: clean({ branch_id: branchId, limit: 5 }) })).data,
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+}
+
+export function useReminderSettings(enabled: boolean) {
+  return useQuery({
+    queryKey: ['invoices', 'reminders'],
+    queryFn: async () => (await api.get<ReminderSettings>('/invoices/reminders')).data,
+    enabled,
+  })
+}
+
+export function useSetReminderSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: ReminderSettings) => (await api.put<ReminderSettings>('/invoices/reminders', data)).data,
+    onSuccess: (data) => qc.setQueryData(['invoices', 'reminders'], data),
+  })
+}
+
+export function useRemindDebtors() {
+  return useMutation({
+    mutationFn: async (branchId: string | undefined) =>
+      (await api.post<{ students: number }>('/invoices/remind', null, { params: clean({ branch_id: branchId }) })).data,
   })
 }

@@ -38,6 +38,7 @@ import {
   Textarea,
 } from '@/shared/ui/primitives'
 
+import { AutoRulesCard } from './AutoRulesCard'
 import { LeaderboardPanel } from './Leaderboard'
 import { CoinAmount, RedemptionStatusBadge, RewardImage } from './ui'
 
@@ -61,6 +62,7 @@ export function RewardsPage() {
         }
       />
       <EnableCard />
+      <AutoRulesCard />
       <Tabs value={tab} onValueChange={setTab} className="grid gap-4">
         <TabsList className="w-fit">
           <TabsTrigger value="shop">{t('rewards.tabShop')}</TabsTrigger>

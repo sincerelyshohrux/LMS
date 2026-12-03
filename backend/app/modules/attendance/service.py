@@ -24,7 +24,7 @@ from app.modules.academics.models import (
 )
 from app.modules.academics.schedule import TASHKENT
 from app.modules.academics.schemas import PersonBrief
-from app.modules.attendance.models import AttendanceMark, AttendanceSession
+from app.modules.attendance.models import AttendanceMark, AttendanceSession, AttendanceStatus
 from app.modules.attendance.schemas import (
     AttendanceCounts,
     DayAttendanceOut,
@@ -36,6 +36,8 @@ from app.modules.attendance.schemas import (
     MyMark,
     StudentAttendanceRow,
 )
+from app.modules.rewards import auto as auto_coins
+from app.modules.rewards.models import CoinReason
 from app.modules.users.models import User
 
 
@@ -218,6 +220,7 @@ async def save_day(
             continue
         changes[str(mark.student_id)] = {"from": previous, "to": mark.status}
 
+    await _auto_coins(session, group, att.id, day, changes)
     if changes:
         record_audit(
             session,
@@ -230,6 +233,34 @@ async def save_day(
         )
     await session.commit()
     return await get_day(session, principal, group_id, day)
+
+
+async def _auto_coins(
+    session: AsyncSession,
+    group: Group,
+    session_id: uuid.UUID,
+    day: date,
+    changes: dict[str, dict[str, str | None]],
+) -> None:
+    """Give (or take back) the automatic coins for coming to class on time."""
+    if not changes:
+        return
+    rules = await auto_coins.active_rules(session, group)
+    if rules is None or not rules.attendance:
+        return
+    for student, change in changes.items():
+        if AttendanceStatus.PRESENT not in (change["from"], change["to"]):
+            continue
+        await auto_coins.sync(
+            session,
+            group=group,
+            student_id=uuid.UUID(student),
+            source=f"att:{session_id}:{student}",
+            reason=CoinReason.ATTENDANCE,
+            amount=rules.attendance,
+            earned=change["to"] == AttendanceStatus.PRESENT,
+            note=day.strftime("%d.%m.%Y"),
+        )
 
 
 async def group_matrix(

@@ -18,6 +18,8 @@ Phase 11 (audit log: monthly partitions and retention) done.
 Phase 12 (coins and prizes: teachers award coins, students spend them on prizes) done.
 Phase 13 (coin leaderboard, in-app notifications, Excel reports, weekly timetable with
 teacher/room clash warnings) done.
+Phase 14 (payment reminders and a debtors widget, automatic coins by admin-set rules,
+monthly trend charts on the dashboard) done.
 
 ## How to run (macOS, step by step)
 
@@ -404,3 +406,22 @@ Key decisions:
   case-insensitive) at overlapping times while the groups' date ranges overlap. The group
   form calls `/schedule/check` while editing and shows the clashes as a warning; saving is
   never blocked. Students see their own week at `/cabinet/schedule`.
+- **Payment reminders.** Off by default; staff with `invoice.manage` switch them on on the
+  Payments page (stored in `center_settings`, key `payment_reminders`). A daily job (04:00 UTC,
+  09:00 Tashkent) sends each student who owes money one in-app notification with the total:
+  this month's invoices from the chosen day of the month, older ones at once, repeating
+  every N days while the debt stays (0 = once). `invoices.reminded_at` keeps track. "Remind
+  now" sends to every debtor in scope, skipping anyone reminded in the last 24 hours.
+  `/invoices/debtors` (`payment.view`) gives the total debt and the top debtors for the
+  dashboard widget.
+- **Automatic coins.** Rules set by `reward.manage` (key `auto_coins`): coins for a "present"
+  mark (late does not count), for a graded homework at or above a percent of the maximum,
+  and for a quiz attempt at or above a percent. Each award carries a `source` key
+  (`att:`/`hw:`/`quiz:`) so it is given once; changing the mark or grading lower takes it
+  back unless the coins were already spent. Quiz coins are never taken back. Nothing is
+  given while coins are off or the group is closed. Awards have no giver (`created_by` NULL)
+  and show as "automatic".
+- **Trends.** `/dashboard/trends?months=6` (`dashboard.view`, scoped like the other KPIs):
+  money received (by payment date, Tashkent month) and invoiced (by billed month) - only for
+  viewers with `payment.view` - attendance percent and coins earned per month. The charts are
+  hand-written SVG (no chart library) with a hover tooltip and a table view.
