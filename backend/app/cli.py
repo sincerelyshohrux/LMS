@@ -148,9 +148,11 @@ async def cmd_seed() -> None:
         await session.commit()
         academics = await _seed_academics(session, branch)
         assignments = await _seed_assignments(session)
+        attendance = await _seed_attendance(session)
     print(f"Seeded users: {created or 'nothing new'} (password: {DEMO_PASSWORD})")
     print(f"Seeded academics: {academics}")
     print(f"Seeded assignments: {assignments}")
+    print(f"Seeded attendance: {attendance}")
 
 
 _DEMO_COURSE = {
@@ -245,6 +247,44 @@ async def _seed_assignments(session: AsyncSession) -> str:
     )
     await session.commit()
     return "2 assignments for PY-1"
+
+
+async def _seed_attendance(session: AsyncSession) -> str:
+    """Marks for the scheduled PY-1 days of the last two weeks (before today)."""
+    from app.modules.attendance.models import AttendanceMark, AttendanceSession
+    from app.modules.attendance.service import today_tashkent
+
+    group = await session.scalar(select(Group).where(Group.name == "PY-1"))
+    teacher = await session.scalar(select(User).where(User.username == "teacher"))
+    student = await session.scalar(select(User).where(User.username == "student"))
+    if group is None or teacher is None or student is None:
+        return "skipped (demo group missing)"
+    if await session.scalar(
+        select(AttendanceSession.id).where(AttendanceSession.group_id == group.id)
+    ):
+        return "nothing new"
+    weekdays = {int(slot["weekday"]) for slot in group.schedule}
+    today = today_tashkent()
+    days = [
+        d
+        for d in (group.start_date + timedelta(days=i) for i in range(30))
+        if d < today and d.isoweekday() in weekdays
+    ]
+    pattern = ["present", "present", "late", "present", "absent", "excused"]
+    for i, day in enumerate(days):
+        att = AttendanceSession(group_id=group.id, session_date=day, created_by=teacher.id)
+        session.add(att)
+        await session.flush()
+        session.add(
+            AttendanceMark(
+                session_id=att.id,
+                student_id=student.id,
+                status=pattern[i % len(pattern)],
+                marked_by=teacher.id,
+            )
+        )
+    await session.commit()
+    return f"{len(days)} sessions for PY-1"
 
 
 async def cmd_init_storage() -> None:

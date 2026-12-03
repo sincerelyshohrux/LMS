@@ -97,6 +97,8 @@ async def _clean_state() -> AsyncIterator[None]:
             [
                 "submission_files",
                 "submissions",
+                "attendance_marks",
+                "attendance_sessions",
                 "assignment_attachments",
                 "assignments",
                 "lesson_materials",

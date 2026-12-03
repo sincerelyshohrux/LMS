@@ -8,6 +8,7 @@ and frontend (React admin app + student cabinet) done. Phase 2 (academics: cours
 lessons, groups, membership, lesson releases, progress, group-level scope) done. Phase 3
 (media: direct-to-storage uploads, lesson video and materials, signed playback) done. Phase 4
 (assignments: versioned submissions, grading, return for rework, teacher review queue) done.
+Phase 5 (attendance: daily marks, past-day edit rule, per-student percentages) done.
 
 ## Quick start (Docker)
 
@@ -117,6 +118,7 @@ backend/app/
     academics/  courses, modules, lessons, groups, membership, releases, progress, cabinet
     media/      uploads to S3 storage, verification, signed URLs, lesson video and materials
     assignments/ assignments, versioned submissions, grading, return for rework, review queue
+    attendance/ daily attendance sessions and marks, group matrix, student percentages
     audit/      audit_logs and login_history (read-only API)
   cli.py      create-owner, sync-permissions, seed, generate-password, init-storage
   worker.py   ARQ worker (daily purge of expired refresh tokens, hourly purge of stale uploads)
@@ -190,3 +192,11 @@ Key decisions:
   that only the student who uploaded them can attach; staff open them only within the group's
   scope, classmates never. `GET /submissions/pending` is the teacher queue (latest versions
   waiting for a grade, oldest first). Deadlines are entered and shown in Tashkent time.
+- **Attendance.** One session per group per calendar day (`unique(group, date)`), one mark
+  per student (`present`, `late`, `absent`, `excused`). "Today" is the Asia/Tashkent date.
+  Future dates and dates before the group start are rejected; days outside the schedule
+  (extra lessons) are allowed. Teachers (`attendance.mark`) mark and correct today only; past
+  days need `attendance.edit_past` (administrators). The day roster is the active members
+  plus anyone already marked that day, so students who left keep their history. Percentage =
+  (present + late) / (present + late + absent); excused marks do not count. Every change is
+  written to the audit log as `attendance.mark`.

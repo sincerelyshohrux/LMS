@@ -15,6 +15,7 @@ from app.core.redis import close_redis, get_redis
 from app.modules.academics.router import cabinet_router, courses_router, groups_router
 from app.modules.access.router import router as access_router
 from app.modules.assignments.router import assignments_router
+from app.modules.attendance.router import attendance_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.branches.router import router as branches_router
@@ -83,6 +84,7 @@ def create_app() -> FastAPI:
         cabinet_router,
         media_router,
         assignments_router,
+        attendance_router,
         audit_router,
     ):
         api.include_router(router)

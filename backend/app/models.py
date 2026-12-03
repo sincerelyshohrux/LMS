@@ -17,6 +17,7 @@ from app.modules.assignments.models import (
     Submission,
     SubmissionFile,
 )
+from app.modules.attendance.models import AttendanceMark, AttendanceSession
 from app.modules.audit.models import AuditLog, LoginHistory
 from app.modules.auth.models import RefreshToken
 from app.modules.branches.models import Branch
@@ -26,6 +27,8 @@ from app.modules.users.models import User
 __all__ = [
     "Assignment",
     "AssignmentAttachment",
+    "AttendanceMark",
+    "AttendanceSession",
     "AuditLog",
     "Base",
     "Branch",
