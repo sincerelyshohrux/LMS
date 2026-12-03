@@ -61,6 +61,9 @@ class Settings(BaseSettings):
         "image/png",
         "image/jpeg",
     ]
+    # Prize pictures in the rewards shop.
+    media_image_max_bytes: int = 5 * 1024**2
+    media_image_types: list[str] = ["image/png", "image/jpeg", "image/webp"]
     # Lesson videos are transcoded to HLS (several qualities) plus a poster image by a
     # separate worker (`arq app.worker.VideoWorkerSettings`) that needs ffmpeg/ffprobe.
     media_transcode_enabled: bool = True

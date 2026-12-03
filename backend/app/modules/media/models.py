@@ -42,6 +42,7 @@ class MediaPurpose(StrEnum):
     LESSON_MATERIAL = "lesson_material"
     ASSIGNMENT_ATTACHMENT = "assignment_attachment"
     SUBMISSION_FILE = "submission_file"
+    REWARD_IMAGE = "reward_image"
 
 
 class MediaFile(UUIDPkMixin, TimestampMixin, Base):
@@ -51,7 +52,7 @@ class MediaFile(UUIDPkMixin, TimestampMixin, Base):
         CheckConstraint("status IN ('pending', 'ready', 'failed')", name="status"),
         CheckConstraint(
             "purpose IN ('lesson_video', 'lesson_material', 'assignment_attachment',"
-            " 'submission_file')",
+            " 'submission_file', 'reward_image')",
             name="purpose",
         ),
         CheckConstraint(

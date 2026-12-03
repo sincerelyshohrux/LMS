@@ -30,7 +30,8 @@ export function UploadButton({
 }: {
   purpose: MediaPurpose
   multiple?: boolean
-  onUploaded: (media: MediaFile) => Promise<void> | void
+  /** Receives the verified file together with the picked File (for a local preview). */
+  onUploaded: (media: MediaFile, file: File) => Promise<void> | void
   children: ReactNode
   variant?: ButtonProps['variant']
 }) {
@@ -69,7 +70,7 @@ export function UploadButton({
           onProgress: (fraction) =>
             setActive((a) => a && { ...a, progress: Math.min(1, fraction), verifying: fraction >= 1 }),
         })
-        await onUploaded(media)
+        await onUploaded(media, file)
         toast.success(t('media.uploaded', { name: file.name }))
       } catch (error) {
         if (error instanceof UploadAborted) {

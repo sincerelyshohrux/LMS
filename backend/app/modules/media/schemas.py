@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MediaPurposeLiteral = Literal[
-    "lesson_video", "lesson_material", "assignment_attachment", "submission_file"
+    "lesson_video", "lesson_material", "assignment_attachment", "submission_file", "reward_image"
 ]
 MediaStatusLiteral = Literal["pending", "ready", "failed"]
 VideoStatusLiteral = Literal["queued", "processing", "done", "failed"]

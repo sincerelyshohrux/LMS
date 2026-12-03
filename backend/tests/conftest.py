@@ -95,6 +95,10 @@ async def _clean_state() -> AsyncIterator[None]:
     async with get_sessionmaker()() as session:
         tables = ", ".join(
             [
+                "coin_transactions",
+                "reward_redemptions",
+                "rewards",
+                "center_settings",
                 "submission_files",
                 "submissions",
                 "quiz_attempts",

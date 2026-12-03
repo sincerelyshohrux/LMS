@@ -58,6 +58,9 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     PermissionDef("payment.create", "payments", "To'lov qabul qilish"),
     PermissionDef("invoice.manage", "payments", "Hisoblar va chegirmalarni boshqarish"),
     PermissionDef("payment.void", "payments", "To'lovni bekor qilish", True),
+    # Coins and rewards
+    PermissionDef("coin.award", "rewards", "O'quvchilarga coin berish"),
+    PermissionDef("reward.manage", "rewards", "Sovg'alar va coin tizimini boshqarish", True),
     # Monitoring
     PermissionDef("audit.view", "monitoring", "Audit jurnalini ko'rish", True),
     PermissionDef("dashboard.view", "monitoring", "Boshqaruv panelini ko'rish"),
@@ -93,6 +96,7 @@ _TEACHER = frozenset(
         "submission.grade",
         "quiz.manage",
         "attendance.mark",
+        "coin.award",
     }
 )
 
@@ -119,6 +123,7 @@ _ADMIN = _TEACHER | frozenset(
         # Admins monitor logins and actions of their branch (owner activity stays hidden).
         "audit.view",
         "dashboard.view",
+        "reward.manage",
     }
 )
 

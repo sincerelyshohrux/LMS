@@ -22,6 +22,11 @@ export const MEDIA_RULES: Record<MediaPurpose, { types: string[]; accept: string
   lesson_material: DOCUMENTS,
   assignment_attachment: DOCUMENTS,
   submission_file: DOCUMENTS,
+  reward_image: {
+    types: ['image/png', 'image/jpeg', 'image/webp'],
+    accept: 'image/png,image/jpeg,image/webp',
+    maxBytes: 5 * 1024 ** 2,
+  },
   lesson_video: {
     types: ['video/mp4', 'video/webm'],
     accept: 'video/mp4,video/webm',
@@ -38,6 +43,7 @@ const EXT_TYPES: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  webp: 'image/webp',
   mp4: 'video/mp4',
   webm: 'video/webm',
 }

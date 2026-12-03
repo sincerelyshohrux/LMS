@@ -289,7 +289,12 @@ export interface MyLesson {
 // Media (Phase 3)
 // ---------------------------------------------------------------------------
 
-export type MediaPurpose = 'lesson_video' | 'lesson_material' | 'assignment_attachment' | 'submission_file'
+export type MediaPurpose =
+  | 'lesson_video'
+  | 'lesson_material'
+  | 'assignment_attachment'
+  | 'submission_file'
+  | 'reward_image'
 
 export interface MediaFile {
   id: UUID
@@ -638,4 +643,82 @@ export interface MyQuiz extends Omit<Quiz, 'students_done' | 'students_total'> {
 
 export interface MyQuizDetail extends MyQuiz {
   attempts: AttemptBrief[]
+}
+
+// --- Coins and rewards (Phase 12) ------------------------------------------
+
+export type CoinKind = 'award' | 'revoke' | 'redeem' | 'refund'
+export type CoinReason = 'homework' | 'attendance' | 'activity' | 'other'
+export type RedemptionStatus = 'pending' | 'issued' | 'rejected' | 'cancelled'
+
+export interface PersonRef {
+  id: string
+  full_name: string
+}
+
+export interface CoinTx {
+  id: string
+  student: PersonRef | null
+  amount: number
+  kind: CoinKind
+  reason: CoinReason | null
+  note: string | null
+  group_id: string | null
+  created_by: PersonRef | null
+  created_at: string
+  revoked: boolean
+  reward_title: string | null
+}
+
+export interface MemberCoins {
+  student: PersonRef
+  balance: number
+  earned_in_group: number
+}
+
+export interface GroupCoins {
+  members: MemberCoins[]
+  recent: CoinTx[]
+}
+
+export interface Reward {
+  id: string
+  title: string
+  description: string
+  price: number
+  stock: number | null
+  is_active: boolean
+  image_id: string | null
+  image_url: string | null
+  created_at: string
+}
+
+export interface RewardInput {
+  title: string
+  description: string
+  price: number
+  stock: number | null
+  image_id: string | null
+  is_active: boolean
+}
+
+export interface Redemption {
+  id: string
+  student: PersonRef | null
+  reward_id: string
+  reward_title: string
+  image_url: string | null
+  price: number
+  status: RedemptionStatus
+  note: string | null
+  decided_by: PersonRef | null
+  decided_at: string | null
+  created_at: string
+  student_balance: number | null
+}
+
+export interface MyCoins {
+  balance: number
+  transactions: CoinTx[]
+  redemptions: Redemption[]
 }

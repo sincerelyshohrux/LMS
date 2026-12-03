@@ -103,6 +103,16 @@ const StudentAssignmentPage = lazy(() =>
     default: m.StudentAssignmentPage,
   })),
 );
+const RewardsPage = lazy(() =>
+  import("@/features/rewards/RewardsPage").then((m) => ({
+    default: m.RewardsPage,
+  })),
+);
+const StudentRewardsPage = lazy(() =>
+  import("@/features/cabinet/StudentRewardsPage").then((m) => ({
+    default: m.StudentRewardsPage,
+  })),
+);
 const CabinetPage = lazy(() =>
   import("@/features/cabinet/CabinetPage").then((m) => ({
     default: m.CabinetPage,
@@ -205,6 +215,10 @@ export const router = createBrowserRouter([
                     element: page(PaymentsPage, {}, "payment.view"),
                   },
                   {
+                    path: "rewards",
+                    element: page(RewardsPage, {}, "reward.manage"),
+                  },
+                  {
                     path: "activity",
                     element: page(ActivityPage, {}, "audit.view"),
                   },
@@ -231,6 +245,10 @@ export const router = createBrowserRouter([
               {
                 path: "cabinet/quizzes/:quizId",
                 element: page(StudentQuizPage, {}),
+              },
+              {
+                path: "cabinet/rewards",
+                element: page(StudentRewardsPage, {}),
               },
             ],
           },

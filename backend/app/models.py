@@ -24,6 +24,7 @@ from app.modules.branches.models import Branch
 from app.modules.media.models import LessonMaterial, MediaFile
 from app.modules.payments.models import Invoice, Payment
 from app.modules.quizzes.models import Quiz, QuizAttempt, QuizQuestion
+from app.modules.rewards.models import CenterSetting, CoinTransaction, Redemption, Reward
 from app.modules.users.models import User
 
 __all__ = [
@@ -34,6 +35,8 @@ __all__ = [
     "AuditLog",
     "Base",
     "Branch",
+    "CenterSetting",
+    "CoinTransaction",
     "Course",
     "CourseModule",
     "Group",
@@ -50,7 +53,9 @@ __all__ = [
     "Quiz",
     "QuizAttempt",
     "QuizQuestion",
+    "Redemption",
     "RefreshToken",
+    "Reward",
     "Role",
     "RolePermission",
     "Submission",

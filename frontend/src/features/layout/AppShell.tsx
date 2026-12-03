@@ -14,6 +14,7 @@ import {
   UsersRound,
   ClipboardCheck,
   Wallet,
+  Gift,
   X,
 } from 'lucide-react'
 import { motion } from 'motion/react'
@@ -49,6 +50,7 @@ function useNavItems(): NavItem[] {
     { to: '/groups', label: t('nav.groups'), icon: UsersRound, permission: 'group.view' },
     { to: '/reviews', label: t('nav.reviews'), icon: ClipboardCheck, permission: 'submission.grade' },
     { to: '/payments', label: t('nav.payments'), icon: Wallet, permission: 'payment.view' },
+    { to: '/rewards', label: t('nav.rewards'), icon: Gift, permission: 'reward.manage' },
     { to: '/branches', label: t('nav.branches'), icon: Building2, permission: 'branch.view' },
     { to: '/roles', label: t('nav.roles'), icon: ShieldCheck, permission: 'role.view' },
     { to: '/activity', label: t('nav.activity'), icon: Activity, permission: 'audit.view' },

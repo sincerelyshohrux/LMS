@@ -26,6 +26,7 @@ import {
   useUpdateMember,
 } from '@/shared/api/academics'
 import { usePeople } from '@/shared/api/queries'
+import { useCoinsEnabled } from '@/shared/api/rewards'
 import type { Group, GroupLesson, Member } from '@/shared/api/types'
 import { useAuth } from '@/shared/auth/AuthProvider'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
@@ -53,12 +54,13 @@ import {
 import { GroupAssignmentsTab } from '@/features/assignments/GroupAssignmentsTab'
 import { GroupAttendanceTab } from '@/features/attendance/GroupAttendanceTab'
 import { GroupQuizzesTab } from '@/features/quizzes/GroupQuizzesTab'
+import { GroupCoinsTab } from '@/features/rewards/GroupCoinsTab'
 
 import { GroupFormDialog } from './GroupFormDialog'
 import { formatSchedule } from './schedule'
 import { GroupStatusBadge, MemberStatusBadge, ProgressBar } from './ui'
 
-const TABS = ['members', 'lessons', 'assignments', 'quizzes', 'attendance', 'progress'] as const
+const TABS = ['members', 'lessons', 'assignments', 'quizzes', 'attendance', 'progress', 'coins'] as const
 type Tab = (typeof TABS)[number]
 
 export function GroupDetailPage() {
@@ -67,7 +69,9 @@ export function GroupDetailPage() {
   const { can } = useAuth()
   const group = useGroup(groupId)
   const [params, setParams] = useSearchParams()
-  const tab: Tab = TABS.includes(params.get('tab') as Tab) ? (params.get('tab') as Tab) : 'members'
+  const showCoins = useCoinsEnabled() && can('coin.award')
+  const wanted = params.get('tab') as Tab
+  const tab: Tab = TABS.includes(wanted) && (wanted !== 'coins' || showCoins) ? wanted : 'members'
   const [editOpen, setEditOpen] = useState(false)
 
   return (
@@ -92,6 +96,7 @@ export function GroupDetailPage() {
                 <TabsTrigger value="quizzes">{t('quizzes.tab')}</TabsTrigger>
                 <TabsTrigger value="attendance">{t('attendance.tab')}</TabsTrigger>
                 <TabsTrigger value="progress">{t('groups.tabProgress')}</TabsTrigger>
+                {showCoins && <TabsTrigger value="coins">{t('rewards.tab')}</TabsTrigger>}
               </TabsList>
               <TabsContent value="members">
                 <MembersTab group={group.data} />
@@ -111,6 +116,11 @@ export function GroupDetailPage() {
               <TabsContent value="progress">
                 <ProgressTab group={group.data} />
               </TabsContent>
+              {showCoins && (
+                <TabsContent value="coins">
+                  <GroupCoinsTab group={group.data} />
+                </TabsContent>
+              )}
             </Tabs>
             <GroupFormDialog open={editOpen} group={group.data} onClose={() => setEditOpen(false)} />
           </>

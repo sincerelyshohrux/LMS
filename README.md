@@ -15,6 +15,7 @@ Phase 8 (quizzes: timed attempts with auto-grading, question editor, results) do
 Phase 9 (video: HLS transcoding in several qualities, poster images, adaptive player) done.
 Phase 10 (Russian UI with a language switcher) done.
 Phase 11 (audit log: monthly partitions and retention) done.
+Phase 12 (coins and prizes: teachers award coins, students spend them on prizes) done.
 
 ## How to run (macOS, step by step)
 
@@ -368,3 +369,16 @@ Key decisions:
   still rejects UPDATE/DELETE on every partition), and each drop is itself audit-logged as
   `audit.retention`. Run it by hand with
   `docker compose exec api python -m app.cli audit-partitions`.
+- **Coins and prizes.** Off until someone with `reward.manage` switches it on at `/rewards`
+  (`center_settings.coins_enabled`); while off, nobody sees coins and the API answers
+  `COINS_DISABLED`. Teachers (`coin.award`) give 1-100 coins to active members of their
+  planned/active groups for homework, attendance or activity, and may take their own award
+  back while the coins are unspent. A balance is never stored: it is the sum of the
+  append-only `coin_transactions` ledger (award, revoke, redeem, refund), and every change
+  locks the student's row so two requests cannot overspend. Staff publish prizes with a
+  picture (`reward_image` uploads: PNG/JPEG/WebP up to 5 MB), a price and an optional stock.
+  A student's request takes the coins and one item at once; staff then mark it issued or
+  reject it with a reason (coins and stock come back), and a student may cancel while it is
+  pending. `reward.manage` is in the Administrator template; the owner can give it to any
+  other staff role from the Roles page. Migration 0010 grants it to existing roles that
+  have `invoice.manage`, and `coin.award` to roles that have `submission.grade`.
