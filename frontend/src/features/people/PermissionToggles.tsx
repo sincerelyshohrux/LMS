@@ -58,7 +58,9 @@ export function PermissionToggles({
     <div className="grid gap-5">
       {[...groups.entries()].map(([category, perms]) => (
         <section key={category} className="grid gap-2">
-          <h3 className="text-[13px] font-semibold text-muted">{t(`categories.${category}`, { defaultValue: category })}</h3>
+          <h3 className="text-[13px] font-semibold text-muted">
+            {t(`categories.${category}`, { defaultValue: category })}
+          </h3>
           <div className="grid gap-1.5 xl:grid-cols-2">
             {perms.map((p) => {
               const enabled = value[p.code] ?? false
@@ -66,6 +68,8 @@ export function PermissionToggles({
               const overridden = showOverrides && enabled !== fromRole
               const reason = lockReason(p.code)
               const descId = `perm-${p.code.replace('.', '-')}-desc`
+              // Translated name by code; the registry description covers codes added later.
+              const label = t(`permNames.${p.code}`, { defaultValue: p.description })
               return (
                 <label
                   key={p.code}
@@ -82,9 +86,12 @@ export function PermissionToggles({
                   <span className="grid min-w-0 gap-0.5">
                     <span className="flex min-w-0 items-start gap-1.5 text-sm leading-snug">
                       {p.is_dangerous && (
-                        <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" aria-label={t('perms.dangerous')} />
+                        <TriangleAlert
+                          className="mt-0.5 size-3.5 shrink-0 text-warning"
+                          aria-label={t('perms.dangerous')}
+                        />
                       )}
-                      <span className="min-w-0 break-words">{p.description}</span>
+                      <span className="min-w-0 break-words">{label}</span>
                     </span>
                     <span id={descId} className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
                       <code>{p.code}</code>
@@ -103,7 +110,7 @@ export function PermissionToggles({
                   <Switch
                     checked={enabled}
                     disabled={reason !== null}
-                    aria-label={p.description}
+                    aria-label={label}
                     aria-describedby={descId}
                     onCheckedChange={(checked) => onChange(p.code, checked)}
                   />

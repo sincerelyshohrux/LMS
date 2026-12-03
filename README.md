@@ -12,6 +12,8 @@ Phase 5 (attendance: daily marks, past-day edit rule, per-student percentages) d
 Phase 6 (owner dashboard: centre overview and teacher KPIs next to the activity feed) done.
 Phase 7 (payments: monthly invoices per group fee, payments, discounts, voiding) done.
 Phase 8 (quizzes: timed attempts with auto-grading, question editor, results) done.
+Phase 9 (video: HLS transcoding in several qualities, poster images, adaptive player) done.
+Phase 10 (Russian UI with a language switcher) done.
 
 ## Quick start (Docker)
 
@@ -20,6 +22,8 @@ docker compose up -d --build
 ```
 
 - App: http://localhost:5173 (Vite dev server; proxies `/api` to the API container)
+- Workers: `worker` (housekeeping cron jobs) and `transcoder` (lesson videos to HLS with
+  ffmpeg, which the backend image includes).
 
 The API container runs `alembic upgrade head` and `python -m app.cli sync-permissions` on start.
 
@@ -48,6 +52,7 @@ cd frontend
 npm install
 npm run dev        # http://localhost:5173, proxies /api to http://localhost:8000
 npm run build      # type-check + production build
+npm run i18n:check # ru.ts has every uz.ts key, plural form and placeholder
 ```
 
 Stack: React 19, TypeScript, Vite, TanStack Query, react-router, Tailwind 4, radix-ui, motion,
@@ -55,6 +60,15 @@ React Three Fiber (3D scenes are lazy-loaded in their own chunk and fall back to
 is unavailable or motion is reduced). The access token is kept in memory only; the session is
 restored on reload from the httpOnly refresh cookie. The full frontend brief is in
 [docs/FRONTEND_PROMPT.md](docs/FRONTEND_PROMPT.md).
+
+UI languages: Uzbek (Latin, default) and Russian. All strings live in
+`src/shared/i18n/uz.ts` and `ru.ts`; keys used with `{{count}}` have Russian plural forms
+(`_one`, `_few`, `_many`, `_other`). The language switcher is in the header (and on the login
+page); the choice is stored in `localStorage` as `lms.lang` (a UI preference only) and sets
+`<html lang>`. Dates, relative times ("5 минут назад") and the currency suffix follow the
+language; times stay in Tashkent time. Permission names are translated by code
+(`permNames.*`), with the backend's Uzbek description as a fallback for new codes. Names
+that users type (roles, branches, courses) are data and are not translated.
 
 ## Running the backend without Docker
 
@@ -104,6 +118,12 @@ RustFS (S3 storage).
 | `MEDIA_VIDEO_MAX_BYTES` / `MEDIA_MATERIAL_MAX_BYTES` | 2 GB / 50 MB | |
 | `MEDIA_VIDEO_TYPES` / `MEDIA_MATERIAL_TYPES` | mp4, webm / pdf, docx, xlsx, pptx, zip, png, jpg | JSON lists of MIME types |
 | `MEDIA_PENDING_TTL_HOURS` | `24` | unfinished uploads are purged after this |
+| `MEDIA_TRANSCODE_ENABLED` | `true` | queue lesson videos for HLS processing |
+| `MEDIA_FFMPEG_PATH` / `MEDIA_FFPROBE_PATH` | `ffmpeg` / `ffprobe` | used by the transcoder only |
+| `MEDIA_HLS_SEGMENT_SECONDS` | `6` | HLS segment length (2–20) |
+| `MEDIA_TRANSCODE_TIMEOUT_SECONDS` | `14400` | per ffmpeg run; stalled jobs are rescued after this |
+| `MEDIA_TRANSCODE_MAX_ATTEMPTS` | `3` | then the video is marked `failed` (staff can retry) |
+| `MEDIA_TRANSCODE_CONCURRENCY` | `1` | videos one transcoder process encodes at once |
 
 ## Architecture notes
 
@@ -119,7 +139,8 @@ backend/app/
     access/     permission registry, role templates, per-user overrides
     branches/   branches
     academics/  courses, modules, lessons, groups, membership, releases, progress, cabinet
-    media/      uploads to S3 storage, verification, signed URLs, lesson video and materials
+    media/      uploads to S3 storage, verification, signed URLs, lesson video and materials,
+                HLS transcoding (video.py, transcode.py) and signed playlists
     assignments/ assignments, versioned submissions, grading, return for rework, review queue
     attendance/ daily attendance sessions and marks, group matrix, student percentages
     payments/   monthly invoices, payments, discounts, cancellation and voiding
@@ -127,7 +148,8 @@ backend/app/
     audit/      audit_logs and login_history (read-only API)
   cli.py      create-owner, sync-permissions, seed, generate-password, init-storage
   worker.py   ARQ worker (daily purge of expired refresh tokens, hourly purge of stale uploads,
-              daily monthly-invoice run)
+              daily monthly-invoice run, video sweeper every 10 min) and the separate
+              VideoWorkerSettings for the `lms:video` queue
 ```
 
 Key decisions:
@@ -188,6 +210,24 @@ Key decisions:
   membership is active. URLs live 1 h (max 2 h) and carry a `Content-Disposition` with the
   original name. Official MinIO images are no longer published, so Docker uses RustFS; any
   S3-compatible storage works.
+- **Video (HLS).** A verified lesson video is queued (`video_status`: queued → processing →
+  done, or failed after `MEDIA_TRANSCODE_MAX_ATTEMPTS`). The transcoder
+  (`arq app.worker.VideoWorkerSettings`, own queue `lms:video`, so hour-long encodes never
+  delay housekeeping) downloads the original to a temporary directory, probes it, encodes
+  H.264/AAC renditions from the ladder 360p / 720p / 1080p (never upscaled; tiny sources get
+  one rendition at their own size; rotated phone videos keep their orientation), takes a
+  poster frame, uploads everything under `hls/<key>/` and deletes the temporary files. The
+  original keeps playing until HLS is done, and stays the fallback. A sweeper in the main
+  worker re-enqueues queued videos (retries wait at least 2 minutes) and returns jobs a
+  crashed worker left in `processing`. Videos uploaded before this phase are queued by
+  migration 0008. Playback: `GET /media/{id}/playback` (same access rules as downloads)
+  returns the signed original, the poster and, once done, the master playlist path. The
+  player loads `GET /media/{id}/hls/master.m3u8` and `/hls/{rendition}/index.m3u8` from the
+  API with its in-memory token (hls.js); the rendition playlist comes back with every segment
+  replaced by a signed storage URL (same lifetime as downloads), so the bucket stays private
+  and the token never goes to storage. When signatures expire mid-lesson the player fetches
+  fresh ones and resumes. Browsers without Media Source Extensions play the original file.
+  Staff with `lesson.manage` can retry a failed video (`POST /media/{id}/reprocess`).
 - **Assignments.** An assignment belongs to a group (optionally to one of its course lessons)
   and takes a file, text or link answer. Staff reach it through the group, so the group's data
   scope applies. Every submission is a new immutable version (`unique(assignment, student,

@@ -24,6 +24,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { useAuth, useMe } from '@/shared/auth/AuthProvider'
+import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
@@ -203,6 +204,7 @@ export function AppShell() {
             </Badge>
           </div>
           <div className="flex items-center gap-1">
+            <LanguageSwitch />
             <ThemeToggle />
             <AccountMenu />
           </div>

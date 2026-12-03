@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, ApiError } from './client'
-import type { LessonMedia, MediaFile, MediaPurpose, SignedUrl, UploadCreated } from './types'
+import type { LessonMedia, MediaFile, MediaPurpose, Playback, SignedUrl, UploadCreated } from './types'
 
 /** Client-side mirror of the API limits, for early feedback. The API enforces them too. */
 const DOCUMENTS = {
@@ -141,6 +141,25 @@ export function useMediaUrl(mediaId: string | undefined) {
     staleTime: 45 * 60_000,
     gcTime: 50 * 60_000,
     refetchOnWindowFocus: false,
+  })
+}
+
+/** What the video player needs: signed original, HLS playlist path and poster. */
+export function usePlayback(mediaId: string) {
+  return useQuery({
+    queryKey: ['playback', mediaId],
+    queryFn: async () => (await api.get<Playback>(`/media/${mediaId}/playback`)).data,
+    staleTime: 45 * 60_000,
+    gcTime: 50 * 60_000,
+    refetchOnWindowFocus: false,
+  })
+}
+
+export function useReprocessVideo(lessonId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (mediaId: string) => (await api.post<MediaFile>(`/media/${mediaId}/reprocess`)).data,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['lesson-media', lessonId] }),
   })
 }
 

@@ -44,6 +44,11 @@ export function getTokenScope(): TokenScope | null {
   return tokenScope
 }
 
+/** For media players that load API playlists themselves (hls.js); never persisted. */
+export function getAccessToken(): string | null {
+  return accessToken
+}
+
 export function hasAccessToken(): boolean {
   return accessToken !== null
 }

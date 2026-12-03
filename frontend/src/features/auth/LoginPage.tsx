@@ -12,6 +12,7 @@ import { errorMessage } from '@/shared/i18n'
 import { KnowledgeCoreScene } from '@/shared/three'
 import { Button } from '@/shared/ui/button'
 import { Field, Input } from '@/shared/ui/primitives'
+import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
 
 const schema = z.object({
@@ -55,7 +56,8 @@ export function LoginPage() {
   return (
     <div className="relative grid min-h-dvh overflow-hidden lg:grid-cols-[55fr_45fr]">
       <div className="aurora" />
-      <div className="fixed top-3 right-3 z-20 lg:top-4 lg:right-4">
+      <div className="fixed top-3 right-3 z-20 flex items-center gap-1 lg:top-4 lg:right-4">
+        <LanguageSwitch />
         <ThemeToggle />
       </div>
 

@@ -1,18 +1,43 @@
-import { Film, Paperclip, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Film, Loader2, Paperclip, RotateCcw, Trash2 } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { MaterialList } from '@/features/media/MaterialList'
 import { UploadButton } from '@/features/media/UploadButton'
 import { VideoPlayer } from '@/features/media/VideoPlayer'
-import { MEDIA_RULES, useAddMaterial, useLessonMedia, useRemoveMaterial, useSetLessonVideo } from '@/shared/api/media'
+import {
+  MEDIA_RULES,
+  useAddMaterial,
+  useLessonMedia,
+  useRemoveMaterial,
+  useReprocessVideo,
+  useSetLessonVideo,
+} from '@/shared/api/media'
 import type { MediaFile } from '@/shared/api/types'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
-import { formatBytes } from '@/shared/lib/utils'
+import { cn, formatBytes } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/dialog'
+
+function formatDuration(seconds: number): string {
+  const s = Math.round(seconds)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const rest = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`
+}
+
+function useLessonMediaPolling(lessonId: string, active: boolean) {
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (!active) return
+    const id = window.setInterval(() => void qc.invalidateQueries({ queryKey: ['lesson-media', lessonId] }), 15_000)
+    return () => window.clearInterval(id)
+  }, [active, lessonId, qc])
+}
 
 /** Lesson video and downloadable materials in the course editor. */
 export function LessonMediaPanel({ lessonId, canEdit }: { lessonId: string; canEdit: boolean }) {
@@ -21,9 +46,13 @@ export function LessonMediaPanel({ lessonId, canEdit }: { lessonId: string; canE
   const setVideo = useSetLessonVideo(lessonId)
   const addMaterial = useAddMaterial(lessonId)
   const removeMaterial = useRemoveMaterial(lessonId)
+  const reprocess = useReprocessVideo(lessonId)
   const [confirmVideo, setConfirmVideo] = useState(false)
   const [toRemove, setToRemove] = useState<MediaFile | null>(null)
   const video = media.data?.video ?? null
+  const processing = video?.video_status === 'queued' || video?.video_status === 'processing'
+  // Poll while the worker transcodes, so the status updates without a reload.
+  useLessonMediaPolling(lessonId, processing)
   const materials = media.data?.materials ?? []
 
   async function removeVideo() {
@@ -34,6 +63,15 @@ export function LessonMediaPanel({ lessonId, canEdit }: { lessonId: string; canE
       toast.error(errorMessage(error))
     }
     setConfirmVideo(false)
+  }
+
+  async function doReprocess(mediaId: string) {
+    try {
+      await reprocess.mutateAsync(mediaId)
+      toast.success(t('media.reprocessStarted'))
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
   }
 
   async function doRemoveMaterial() {
@@ -64,7 +102,38 @@ export function LessonMediaPanel({ lessonId, canEdit }: { lessonId: string; canE
             <VideoPlayer video={video} />
             <p className="truncate text-xs text-muted">
               {video.original_name} · {formatBytes(video.size)}
+              {video.duration_seconds ? ` · ${formatDuration(video.duration_seconds)}` : ''}
             </p>
+            {video.video_status && (
+              <div
+                role="status"
+                className={cn(
+                  'flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs',
+                  video.video_status === 'failed'
+                    ? 'border-danger/40 bg-danger/5'
+                    : video.video_status === 'done'
+                      ? 'border-success/30 bg-success/5'
+                      : 'border-border bg-surface-2/40',
+                )}
+              >
+                {processing && <Loader2 className="size-3.5 animate-spin text-muted" aria-hidden />}
+                <span className="flex-1">
+                  {t(`media.videoStatus.${video.video_status}`)}
+                  {processing && <span className="block text-muted">{t('media.videoStatusHint')}</span>}
+                </span>
+                {canEdit && video.video_status === 'failed' && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={reprocess.isPending}
+                    onClick={() => void doReprocess(video.id)}
+                  >
+                    <RotateCcw /> {t('media.reprocess')}
+                  </Button>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <p className="text-sm text-muted">{t('media.noVideo')}</p>

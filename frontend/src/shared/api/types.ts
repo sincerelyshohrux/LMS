@@ -299,6 +299,20 @@ export interface MediaFile {
   purpose: MediaPurpose
   status: 'pending' | 'ready' | 'failed'
   created_at: string
+  video_status?: VideoStatus | null
+  duration_seconds?: number | null
+}
+
+export type VideoStatus = 'queued' | 'processing' | 'done' | 'failed'
+
+export interface Playback {
+  url: string
+  expires_at: string
+  /** Master playlist path relative to the API base, once HLS is ready. */
+  hls: string | null
+  poster_url: string | null
+  duration_seconds: number | null
+  video_status: VideoStatus | null
 }
 
 export interface UploadCreated {

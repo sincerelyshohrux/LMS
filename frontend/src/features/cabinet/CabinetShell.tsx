@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 
 import { useAuth } from '@/shared/auth/AuthProvider'
 import { AnimatedPage } from '@/shared/components/motion'
+import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
 import { Button } from '@/shared/ui/button'
 
@@ -21,6 +22,7 @@ export function CabinetShell({ children }: { children: ReactNode }) {
           {t('app.name')}
         </Link>
         <div className="flex items-center gap-1">
+          <LanguageSwitch />
           <ThemeToggle />
           <Button variant="ghost" size="sm" onClick={() => void logout()}>
             <LogOut /> {t('nav.logout')}

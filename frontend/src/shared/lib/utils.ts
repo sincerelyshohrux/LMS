@@ -1,4 +1,5 @@
 import { clsx, type ClassValue } from 'clsx'
+import i18n from 'i18next'
 import { twMerge } from 'tailwind-merge'
 
 export function cn(...inputs: ClassValue[]): string {
@@ -7,32 +8,42 @@ export function cn(...inputs: ClassValue[]): string {
 
 const TZ = 'Asia/Tashkent'
 
-const dateTimeFmt = new Intl.DateTimeFormat('uz-UZ', {
-  timeZone: TZ,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-})
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>()
+
+function dateTimeFmt(): Intl.DateTimeFormat {
+  const locale = i18n.resolvedLanguage === 'ru' ? 'ru-RU' : 'uz-UZ'
+  let fmt = dateTimeFormats.get(locale)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, {
+      timeZone: TZ,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    dateTimeFormats.set(locale, fmt)
+  }
+  return fmt
+}
 
 /** All timestamps come from the API in UTC and are displayed in Tashkent time. */
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—'
-  return dateTimeFmt.format(new Date(iso))
+  return dateTimeFmt().format(new Date(iso))
 }
 
 /**
- * Uzbek relative time ("5 daqiqa oldin"). Built by hand because browsers ship incomplete
- * `uz` data for Intl.RelativeTimeFormat (it renders "-16 s").
+ * Relative time ("5 daqiqa oldin", "5 минут назад") from the i18n `time.*` keys. Built by
+ * hand because browsers ship incomplete `uz` data for Intl.RelativeTimeFormat ("-16 s").
  */
 export function formatRelative(iso: string | null | undefined): string {
   if (!iso) return '—'
   const sec = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000))
-  if (sec < 45) return 'hozirgina'
-  if (sec < 3600) return `${Math.max(1, Math.round(sec / 60))} daqiqa oldin`
-  if (sec < 86400) return `${Math.round(sec / 3600)} soat oldin`
-  if (sec < 86400 * 30) return `${Math.round(sec / 86400)} kun oldin`
+  if (sec < 45) return i18n.t('time.justNow')
+  if (sec < 3600) return i18n.t('time.minutesAgo', { count: Math.max(1, Math.round(sec / 60)) })
+  if (sec < 86400) return i18n.t('time.hoursAgo', { count: Math.round(sec / 3600) })
+  if (sec < 86400 * 30) return i18n.t('time.daysAgo', { count: Math.round(sec / 86400) })
   return formatDateTime(iso)
 }
 
@@ -61,7 +72,7 @@ export function todayTashkent(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date())
 }
 
-/** "1.4 MB", "820 KB": binary units, Uzbek-friendly short labels. */
+/** "1.4 MB", "820 KB": binary units with short Latin labels in every language. */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   const units = ['KB', 'MB', 'GB']
@@ -75,7 +86,7 @@ export function formatBytes(bytes: number): string {
   return `${shown} ${units[unit]}`
 }
 
-/** "1 250 000 so'm": whole so'm with space-grouped thousands. */
+/** "1 250 000 so'm" / "1 250 000 сум": whole so'm with space-grouped thousands. */
 export function formatMoney(amount: number): string {
-  return `${String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`
+  return `${String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} ${i18n.t('common.currency')}`
 }
