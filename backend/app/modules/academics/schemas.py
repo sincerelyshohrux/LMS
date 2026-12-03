@@ -126,6 +126,10 @@ def _check_schedule(slots: list[ScheduleSlot] | None) -> None:
         raise ValueError("Duplicate schedule slot")
 
 
+# Whole so'm; generous upper bound against typos with extra zeros.
+MAX_MONTHLY_FEE = 100_000_000
+
+
 class GroupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     course_id: uuid.UUID
@@ -134,6 +138,7 @@ class GroupCreate(BaseModel):
     schedule: list[ScheduleSlot] = Field(default_factory=list, max_length=14)
     start_date: date
     end_date: date | None = None
+    monthly_fee: int = Field(default=0, ge=0, le=MAX_MONTHLY_FEE)
 
     @model_validator(mode="after")
     def _validate(self) -> Self:
@@ -150,6 +155,7 @@ class GroupUpdate(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     status: GroupStatusLiteral | None = None
+    monthly_fee: int | None = Field(default=None, ge=0, le=MAX_MONTHLY_FEE)
 
     @model_validator(mode="after")
     def _validate(self) -> Self:
@@ -181,6 +187,7 @@ class GroupOut(BaseModel):
     start_date: date
     end_date: date | None
     status: GroupStatusLiteral
+    monthly_fee: int
     students_count: int
     released_count: int
     lessons_total: int

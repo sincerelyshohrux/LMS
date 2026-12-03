@@ -48,10 +48,16 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     # Assignments and attendance
     PermissionDef("assignment.manage", "assignments", "Topshiriqlarni boshqarish"),
     PermissionDef("submission.grade", "assignments", "Topshiriqlarni baholash"),
+    PermissionDef("quiz.manage", "assignments", "Testlarni boshqarish"),
     PermissionDef("attendance.mark", "attendance", "Davomat qilish"),
     PermissionDef(
         "attendance.edit_past", "attendance", "O'tgan kunlar davomatini tahrirlash", True
     ),
+    # Payments
+    PermissionDef("payment.view", "payments", "To'lovlarni ko'rish"),
+    PermissionDef("payment.create", "payments", "To'lov qabul qilish"),
+    PermissionDef("invoice.manage", "payments", "Hisoblar va chegirmalarni boshqarish"),
+    PermissionDef("payment.void", "payments", "To'lovni bekor qilish", True),
     # Monitoring
     PermissionDef("audit.view", "monitoring", "Audit jurnalini ko'rish", True),
     PermissionDef("dashboard.view", "monitoring", "Boshqaruv panelini ko'rish"),
@@ -85,6 +91,7 @@ _TEACHER = frozenset(
         "media.upload",
         "assignment.manage",
         "submission.grade",
+        "quiz.manage",
         "attendance.mark",
     }
 )
@@ -106,6 +113,9 @@ _ADMIN = _TEACHER | frozenset(
         "group.manage",
         "group.manage_members",
         "attendance.edit_past",
+        "payment.view",
+        "payment.create",
+        "invoice.manage",
         # Admins monitor logins and actions of their branch (owner activity stays hidden).
         "audit.view",
         "dashboard.view",
@@ -114,7 +124,7 @@ _ADMIN = _TEACHER | frozenset(
 
 # Head administrator: manages the whole center (all branches) and creates branches.
 # Still cannot manage permissions or role templates - that stays with the owner.
-_HEAD_ADMIN = _ADMIN | frozenset({"branch.manage"})
+_HEAD_ADMIN = _ADMIN | frozenset({"branch.manage", "payment.void"})
 
 HEAD_ADMIN_ROLE = "Head Administrator"
 

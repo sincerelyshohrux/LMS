@@ -9,6 +9,7 @@ from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Date,
     ForeignKey,
@@ -122,6 +123,7 @@ class Group(UUIDPkMixin, TimestampMixin, Base):
         UniqueConstraint("branch_id", "name", name="uq_groups_branch_id_name"),
         CheckConstraint("status IN ('planned', 'active', 'finished', 'archived')", name="status"),
         CheckConstraint("end_date IS NULL OR end_date >= start_date", name="dates"),
+        CheckConstraint("monthly_fee >= 0", name="monthly_fee"),
         Index("ix_groups_teacher_id_status", "teacher_id", "status"),
     )
 
@@ -136,6 +138,8 @@ class Group(UUIDPkMixin, TimestampMixin, Base):
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date | None] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(16), default=GroupStatus.PLANNED.value)
+    # Whole so'm per month; 0 = free. Invoices copy it, so later changes never rewrite them.
+    monthly_fee: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
 
 

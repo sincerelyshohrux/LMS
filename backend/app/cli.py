@@ -149,10 +149,14 @@ async def cmd_seed() -> None:
         academics = await _seed_academics(session, branch)
         assignments = await _seed_assignments(session)
         attendance = await _seed_attendance(session)
+        billing = await _seed_billing(session)
+        quizzes = await _seed_quiz(session)
     print(f"Seeded users: {created or 'nothing new'} (password: {DEMO_PASSWORD})")
     print(f"Seeded academics: {academics}")
     print(f"Seeded assignments: {assignments}")
     print(f"Seeded attendance: {attendance}")
+    print(f"Seeded billing: {billing}")
+    print(f"Seeded quizzes: {quizzes}")
 
 
 _DEMO_COURSE = {
@@ -293,6 +297,101 @@ async def _seed_attendance(session: AsyncSession) -> str:
         )
     await session.commit()
     return f"{len(days)} sessions for PY-1"
+
+
+async def _seed_billing(session: AsyncSession) -> str:
+    """A monthly fee for PY-1, this month's invoices and a partial cash payment."""
+    from app.modules.payments.models import Invoice, Payment
+    from app.modules.payments.service import current_period, issue_month
+
+    group = await session.scalar(select(Group).where(Group.name == "PY-1"))
+    admin = await session.scalar(select(User).where(User.username == "admin"))
+    if group is None:
+        return "skipped (demo group missing)"
+    if await session.scalar(select(Invoice.id).where(Invoice.group_id == group.id)):
+        return "nothing new"
+    group.monthly_fee = 600_000
+    await session.commit()
+    created, _ = await issue_month(session, current_period(), None, Group.id == group.id)
+    invoice = await session.scalar(select(Invoice).where(Invoice.group_id == group.id))
+    if invoice is not None:
+        session.add(
+            Payment(
+                invoice_id=invoice.id,
+                amount=250_000,
+                method="cash",
+                paid_at=datetime.now(UTC),
+                received_by=admin.id if admin else None,
+            )
+        )
+        await session.commit()
+    return f"fee 600 000 so'm for PY-1, {created} invoice(s), one partial payment"
+
+
+async def _seed_quiz(session: AsyncSession) -> str:
+    """A published three-question quiz for PY-1, open for a week."""
+    from app.modules.quizzes.models import Quiz, QuizQuestion
+
+    group = await session.scalar(select(Group).where(Group.name == "PY-1"))
+    teacher = await session.scalar(select(User).where(User.username == "teacher"))
+    if group is None or teacher is None:
+        return "skipped (demo group missing)"
+    if await session.scalar(select(Quiz.id).where(Quiz.group_id == group.id)):
+        return "nothing new"
+    now = datetime.now(UTC)
+    quiz = Quiz(
+        group_id=group.id,
+        title="Python asoslari: 1-test",
+        description="O'zgaruvchilar va turlar bo'yicha qisqa test.",
+        closes_at=now + timedelta(days=7),
+        time_limit_minutes=15,
+        max_attempts=2,
+        reveal="immediately",
+        status="published",
+        published_at=now,
+        created_by=teacher.id,
+    )
+    session.add(quiz)
+    await session.flush()
+    session.add_all(
+        [
+            QuizQuestion(
+                quiz_id=quiz.id,
+                position=1,
+                kind="single",
+                prompt="`type(3.0)` nima qaytaradi?",
+                points=1,
+                options=[
+                    {"id": "a1", "text": "int", "correct": False},
+                    {"id": "a2", "text": "float", "correct": True},
+                    {"id": "a3", "text": "str", "correct": False},
+                ],
+            ),
+            QuizQuestion(
+                quiz_id=quiz.id,
+                position=2,
+                kind="multiple",
+                prompt="Qaysilari o'zgarmas (immutable) turlar?",
+                points=2,
+                options=[
+                    {"id": "b1", "text": "tuple", "correct": True},
+                    {"id": "b2", "text": "list", "correct": False},
+                    {"id": "b3", "text": "str", "correct": True},
+                    {"id": "b4", "text": "dict", "correct": False},
+                ],
+            ),
+            QuizQuestion(
+                quiz_id=quiz.id,
+                position=3,
+                kind="text",
+                prompt="Ekranga chiqarish funksiyasining nomi?",
+                points=1,
+                accepted_answers=["print", "print()"],
+            ),
+        ]
+    )
+    await session.commit()
+    return "1 quiz for PY-1"
 
 
 async def cmd_init_storage() -> None:

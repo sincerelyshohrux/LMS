@@ -22,6 +22,8 @@ from app.modules.audit.models import AuditLog, LoginHistory
 from app.modules.auth.models import RefreshToken
 from app.modules.branches.models import Branch
 from app.modules.media.models import LessonMaterial, MediaFile
+from app.modules.payments.models import Invoice, Payment
+from app.modules.quizzes.models import Quiz, QuizAttempt, QuizQuestion
 from app.modules.users.models import User
 
 __all__ = [
@@ -36,13 +38,18 @@ __all__ = [
     "CourseModule",
     "Group",
     "GroupStudent",
+    "Invoice",
     "Lesson",
     "LessonMaterial",
     "LessonProgress",
     "LessonRelease",
     "LoginHistory",
     "MediaFile",
+    "Payment",
     "Permission",
+    "Quiz",
+    "QuizAttempt",
+    "QuizQuestion",
     "RefreshToken",
     "Role",
     "RolePermission",

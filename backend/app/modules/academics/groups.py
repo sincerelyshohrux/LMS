@@ -59,6 +59,7 @@ def _snapshot(g: Group) -> dict[str, Any]:
         "start_date": g.start_date.isoformat(),
         "end_date": g.end_date.isoformat() if g.end_date else None,
         "status": g.status,
+        "monthly_fee": g.monthly_fee,
     }
 
 
@@ -145,6 +146,7 @@ async def _group_outs(session: AsyncSession, groups: Sequence[Group]) -> list[Gr
             start_date=g.start_date,
             end_date=g.end_date,
             status=g.status,
+            monthly_fee=g.monthly_fee,
             students_count=int(members.get(g.id, 0)),
             released_count=int(releases.get(g.id, 0)),
             lessons_total=totals.get(g.course_id, 0),
@@ -249,6 +251,7 @@ async def create_group(session: AsyncSession, principal: Principal, data: GroupC
         schedule=schedule_to_json(data.schedule),
         start_date=data.start_date,
         end_date=data.end_date,
+        monthly_fee=data.monthly_fee,
         created_by=principal.id,
     )
     session.add(group)
@@ -296,6 +299,8 @@ async def update_group(
         raise BadRequest("INVALID_DATES", "end_date must not be before start_date")
     if data.status is not None:
         group.status = data.status
+    if data.monthly_fee is not None:
+        group.monthly_fee = data.monthly_fee
 
     changes = diff(before, _snapshot(group))
     if changes["after"]:

@@ -20,6 +20,8 @@ from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.branches.router import router as branches_router
 from app.modules.media.router import media_router
+from app.modules.payments.router import payments_router
+from app.modules.quizzes.router import quizzes_router
 from app.modules.users.router import staff_router, students_router
 
 API_PREFIX = "/api/v1"
@@ -85,6 +87,8 @@ def create_app() -> FastAPI:
         media_router,
         assignments_router,
         attendance_router,
+        payments_router,
+        quizzes_router,
         audit_router,
     ):
         api.include_router(router)
