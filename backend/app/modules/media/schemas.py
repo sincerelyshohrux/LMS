@@ -8,6 +8,7 @@ MediaPurposeLiteral = Literal[
     "lesson_video", "lesson_material", "assignment_attachment", "submission_file"
 ]
 MediaStatusLiteral = Literal["pending", "ready", "failed"]
+VideoStatusLiteral = Literal["queued", "processing", "done", "failed"]
 
 
 class UploadCreate(BaseModel):
@@ -42,6 +43,9 @@ class MediaOut(BaseModel):
     purpose: MediaPurposeLiteral
     status: MediaStatusLiteral
     created_at: datetime
+    # Lesson videos only.
+    video_status: VideoStatusLiteral | None = None
+    duration_seconds: float | None = None
 
 
 class UploadPart(BaseModel):
@@ -77,6 +81,18 @@ class UploadComplete(BaseModel):
 class SignedUrl(BaseModel):
     url: str
     expires_at: datetime
+
+
+class Playback(BaseModel):
+    """What the player needs. `hls` is set once processing is done; until then (or if the
+    browser cannot play HLS) the original file at `url` plays."""
+
+    url: str
+    expires_at: datetime
+    hls: str | None
+    poster_url: str | None
+    duration_seconds: float | None
+    video_status: VideoStatusLiteral | None
 
 
 class LessonMedia(BaseModel):

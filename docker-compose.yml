@@ -68,6 +68,16 @@ services:
     depends_on:
       api: {condition: service_started}
 
+  # Video transcoding has its own queue and worker so long jobs never delay housekeeping.
+  transcoder:
+    build: ./backend
+    environment:
+      <<: *backend-env
+      RUN_MIGRATIONS: "false"
+    command: ["arq", "app.worker.VideoWorkerSettings"]
+    depends_on:
+      api: {condition: service_started}
+
   frontend:
     image: node:22-alpine
     working_dir: /app

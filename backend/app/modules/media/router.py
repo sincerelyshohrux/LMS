@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
@@ -12,6 +12,7 @@ from app.modules.media.schemas import (
     LessonMedia,
     LessonVideoIn,
     MediaOut,
+    Playback,
     SignedUrl,
     UploadComplete,
     UploadCreate,
@@ -64,6 +65,51 @@ async def media_url(
     storage: Storage = Depends(get_storage),
 ) -> SignedUrl:
     return await service.signed_url(session, storage, principal, media_id, download)
+
+
+# Playlists carry signed URLs; the API middleware already marks responses no-store.
+HLS_TYPE = "application/vnd.apple.mpegurl"
+
+
+@media_router.get("/media/{media_id}/playback", response_model=Playback)
+async def media_playback(
+    media_id: uuid.UUID,
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+    storage: Storage = Depends(get_storage),
+) -> Playback:
+    return await service.playback(session, storage, principal, media_id)
+
+
+@media_router.get("/media/{media_id}/hls/master.m3u8", response_class=Response)
+async def hls_master(
+    media_id: uuid.UUID,
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    body = await service.hls_master(session, principal, media_id)
+    return Response(body, media_type=HLS_TYPE)
+
+
+@media_router.get("/media/{media_id}/hls/{name}/index.m3u8", response_class=Response)
+async def hls_rendition(
+    media_id: uuid.UUID,
+    name: str = Path(pattern=r"^\d{2,4}p$"),
+    principal: Principal = Depends(get_principal),
+    session: AsyncSession = Depends(get_session),
+    storage: Storage = Depends(get_storage),
+) -> Response:
+    body = await service.hls_rendition(session, storage, principal, media_id, name)
+    return Response(body, media_type=HLS_TYPE)
+
+
+@media_router.post("/media/{media_id}/reprocess", response_model=MediaOut)
+async def reprocess_video(
+    media_id: uuid.UUID,
+    principal: Principal = Depends(require_permission("lesson.manage")),
+    session: AsyncSession = Depends(get_session),
+) -> MediaOut:
+    return await service.reprocess_video(session, principal, media_id)
 
 
 @media_router.get("/lessons/{lesson_id}/media", response_model=LessonMedia)

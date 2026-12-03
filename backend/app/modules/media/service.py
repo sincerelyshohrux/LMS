@@ -8,6 +8,7 @@ only after an access check. Out-of-reach files answer 404, never 403.
 
 import logging
 import math
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import NoReturn
@@ -31,10 +32,18 @@ from app.modules.assignments.models import (
     Submission,
     SubmissionFile,
 )
-from app.modules.media.models import LessonMaterial, MediaFile, MediaPurpose, MediaStatus
+from app.modules.media import video
+from app.modules.media.models import (
+    LessonMaterial,
+    MediaFile,
+    MediaPurpose,
+    MediaStatus,
+    VideoStatus,
+)
 from app.modules.media.schemas import (
     LessonMedia,
     MediaOut,
+    Playback,
     SignedUrl,
     UploadComplete,
     UploadCreate,
@@ -43,6 +52,7 @@ from app.modules.media.schemas import (
     UploadPart,
 )
 from app.modules.media.storage import Storage
+from app.modules.media.transcode import master_playlist
 
 logger = logging.getLogger(__name__)
 
@@ -198,6 +208,9 @@ async def complete_upload(
         await _fail(session, storage, media, "UPLOAD_MISMATCH")
 
     media.status = MediaStatus.READY
+    queue_video = video.wants_processing(media)
+    if queue_video:
+        media.video_status = VideoStatus.QUEUED
     record_audit(
         session,
         actor_id=principal.id,
@@ -213,6 +226,8 @@ async def complete_upload(
     )
     await session.commit()
     await session.refresh(media)
+    if queue_video:
+        await video.enqueue_video(media.id)
     return MediaOut.model_validate(media)
 
 
@@ -314,13 +329,9 @@ async def _staff_can_see(session: AsyncSession, principal: Principal, media: Med
     return found is not None
 
 
-async def signed_url(
-    session: AsyncSession,
-    storage: Storage,
-    principal: Principal,
-    media_id: uuid.UUID,
-    download: bool,
-) -> SignedUrl:
+async def _visible_media(
+    session: AsyncSession, principal: Principal, media_id: uuid.UUID
+) -> MediaFile:
     media = await session.get(MediaFile, media_id)
     if media is None or media.status != MediaStatus.READY:
         raise _not_found()
@@ -330,7 +341,17 @@ async def signed_url(
         allowed = await _staff_can_see(session, principal, media)
     if not allowed:
         raise _not_found()
+    return media
 
+
+async def signed_url(
+    session: AsyncSession,
+    storage: Storage,
+    principal: Principal,
+    media_id: uuid.UUID,
+    download: bool,
+) -> SignedUrl:
+    media = await _visible_media(session, principal, media_id)
     ttl = get_settings().media_download_url_ttl_seconds
     kind = "attachment" if download else "inline"
     return SignedUrl(
@@ -342,6 +363,113 @@ async def signed_url(
         ),
         expires_at=datetime.now(UTC) + timedelta(seconds=ttl),
     )
+
+
+# ---------------------------------------------------------------------------
+# Video playback (HLS)
+# ---------------------------------------------------------------------------
+
+_SEGMENT = re.compile(r"^seg_\d{5}\.ts$")
+
+
+def _hls_ready(media: MediaFile) -> bool:
+    return media.video_status == VideoStatus.DONE and bool(media.hls_renditions)
+
+
+async def _visible_video(
+    session: AsyncSession, principal: Principal, media_id: uuid.UUID
+) -> MediaFile:
+    media = await _visible_media(session, principal, media_id)
+    if media.purpose != MediaPurpose.LESSON_VIDEO:
+        raise _not_found()
+    return media
+
+
+async def playback(
+    session: AsyncSession, storage: Storage, principal: Principal, media_id: uuid.UUID
+) -> Playback:
+    media = await _visible_video(session, principal, media_id)
+    ttl = get_settings().media_download_url_ttl_seconds
+    poster = (
+        storage.presign_get(media.thumbnail_key, content_type="image/jpeg", expires=ttl)
+        if media.thumbnail_key and _hls_ready(media)
+        else None
+    )
+    return Playback(
+        url=storage.presign_get(
+            media.key,
+            content_type=media.mime_type,
+            disposition=_disposition("inline", media.original_name),
+            expires=ttl,
+        ),
+        expires_at=datetime.now(UTC) + timedelta(seconds=ttl),
+        # Relative to the API base; the player fetches playlists with its access token.
+        hls=f"media/{media.id}/hls/master.m3u8" if _hls_ready(media) else None,
+        poster_url=poster,
+        duration_seconds=media.duration_seconds,
+        video_status=media.video_status,
+    )
+
+
+async def hls_master(session: AsyncSession, principal: Principal, media_id: uuid.UUID) -> str:
+    media = await _visible_video(session, principal, media_id)
+    if not _hls_ready(media) or media.hls_renditions is None:
+        raise _not_found()
+    return master_playlist(media.hls_renditions)
+
+
+async def hls_rendition(
+    session: AsyncSession,
+    storage: Storage,
+    principal: Principal,
+    media_id: uuid.UUID,
+    name: str,
+) -> str:
+    """A rendition playlist with every segment replaced by a short-lived signed URL."""
+    media = await _visible_video(session, principal, media_id)
+    names = {str(r["name"]) for r in media.hls_renditions or []}
+    if not _hls_ready(media) or name not in names:
+        raise _not_found()
+    prefix = f"{video.hls_prefix(media)}{name}/"
+    ttl = get_settings().media_download_url_ttl_seconds
+    lines = []
+    for line in (await storage.read_text(prefix + "index.m3u8")).splitlines():
+        entry = line.strip()
+        if entry and not entry.startswith("#"):
+            if not _SEGMENT.match(entry):
+                raise _not_found()  # never sign anything but our own segment names
+            line = storage.presign_get(prefix + entry, content_type="video/mp2t", expires=ttl)
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+async def reprocess_video(
+    session: AsyncSession, principal: Principal, media_id: uuid.UUID
+) -> MediaOut:
+    media = await session.get(MediaFile, media_id, with_for_update=True)
+    if (
+        media is None
+        or media.status != MediaStatus.READY
+        or media.purpose != MediaPurpose.LESSON_VIDEO
+    ):
+        raise _not_found()
+    if media.video_status in (VideoStatus.QUEUED, VideoStatus.PROCESSING):
+        raise Conflict("VIDEO_PROCESSING", "The video is already being processed")
+    media.video_status = VideoStatus.QUEUED
+    media.video_attempts = 0
+    media.video_error = None
+    record_audit(
+        session,
+        actor_id=principal.id,
+        action="media.reprocess",
+        entity_type="media",
+        entity_id=media.id,
+        changes={"name": media.original_name},
+    )
+    await session.commit()
+    await session.refresh(media)
+    await video.enqueue_video(media.id)
+    return MediaOut.model_validate(media)
 
 
 # ---------------------------------------------------------------------------

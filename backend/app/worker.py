@@ -1,19 +1,22 @@
 """ARQ background worker.  Run with:  arq app.worker.WorkerSettings"""
 
 import logging
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
 
-from arq import cron
+from arq import cron, func
 from arq.connections import RedisSettings
 from sqlalchemy import delete
 
 from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker
 from app.core.logging import configure_logging
+from app.core.redis import VIDEO_QUEUE
 from app.modules.auth.models import RefreshToken
 from app.modules.media.service import purge_stale_uploads
 from app.modules.media.storage import get_storage
+from app.modules.media.video import VIDEO_JOB, process_video, sweep_videos
 from app.modules.payments.service import generate_current_month
 
 logger = logging.getLogger(__name__)
@@ -46,6 +49,19 @@ async def issue_monthly_invoices(_: dict[str, Any]) -> int:
     return created
 
 
+async def sweep_video_queue(_: dict[str, Any]) -> int:
+    """Re-enqueue queued lesson videos and rescue ones left behind by a crashed worker."""
+    async with get_sessionmaker()() as session:
+        enqueued = await sweep_videos(session)
+    if enqueued:
+        logger.info("enqueued videos", extra={"enqueued": enqueued})
+    return enqueued
+
+
+async def transcode_video(_: dict[str, Any], media_id: str) -> str:
+    return await process_video(uuid.UUID(media_id), get_storage())
+
+
 async def startup(_: dict[str, Any]) -> None:
     configure_logging(get_settings().log_level)
 
@@ -60,12 +76,34 @@ class WorkerSettings:
         purge_expired_refresh_tokens,
         purge_stale_media,
         issue_monthly_invoices,
+        sweep_video_queue,
     ]
     cron_jobs: ClassVar[list[Any]] = [
         cron(purge_expired_refresh_tokens, hour={3}, minute={0}),  # type: ignore[arg-type]
         cron(purge_stale_media, minute={15}),  # type: ignore[arg-type]  # hourly
         # 01:30 UTC = 06:30 Tashkent, daily: the 1st issues the month, later runs catch up.
         cron(issue_monthly_invoices, hour={1}, minute={30}),  # type: ignore[arg-type]
+        cron(sweep_video_queue, minute=set(range(0, 60, 10))),  # type: ignore[arg-type]
     ]
+    on_startup = startup
+    on_shutdown = shutdown
+
+
+class VideoWorkerSettings:
+    """Transcoding worker: run with  arq app.worker.VideoWorkerSettings  (needs ffmpeg)."""
+
+    redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
+    queue_name = VIDEO_QUEUE
+    functions: ClassVar[list[Any]] = [
+        # keep_result=0 frees the job id at once, so a retry can be enqueued again.
+        func(
+            transcode_video,  # type: ignore[arg-type]
+            name=VIDEO_JOB,
+            timeout=get_settings().media_transcode_timeout_seconds + 300,
+            keep_result=0,
+            max_tries=1,
+        ),
+    ]
+    max_jobs = get_settings().media_transcode_concurrency
     on_startup = startup
     on_shutdown = shutdown

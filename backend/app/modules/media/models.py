@@ -1,9 +1,22 @@
 """Uploaded files (SPEC: Media). Bytes live in object storage; the database keeps metadata."""
 
 import uuid
+from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, CreatedAtMixin, TimestampMixin, UUIDPkMixin
@@ -12,6 +25,15 @@ from app.core.db import Base, CreatedAtMixin, TimestampMixin, UUIDPkMixin
 class MediaStatus(StrEnum):
     PENDING = "pending"
     READY = "ready"
+    FAILED = "failed"
+
+
+class VideoStatus(StrEnum):
+    """HLS processing of a lesson video. The original file plays while this is not done."""
+
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    DONE = "done"
     FAILED = "failed"
 
 
@@ -32,8 +54,19 @@ class MediaFile(UUIDPkMixin, TimestampMixin, Base):
             " 'submission_file')",
             name="purpose",
         ),
+        CheckConstraint(
+            "video_status IN ('queued', 'processing', 'done', 'failed')", name="video_status"
+        ),
+        CheckConstraint("video_attempts >= 0", name="video_attempts"),
         # The cleanup job scans old pending uploads.
         Index("ix_media_files_status_created_at", "status", "created_at"),
+        # The video sweeper looks only at unfinished work.
+        Index(
+            "ix_media_files_video_pending",
+            "video_status",
+            "updated_at",
+            postgresql_where=text("video_status IN ('queued', 'processing')"),
+        ),
     )
 
     # Random object key: never derived from the file name or the uploader.
@@ -48,6 +81,16 @@ class MediaFile(UUIDPkMixin, TimestampMixin, Base):
     uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
+
+    # Lesson videos only: HLS renditions under `hls/<key>/` and a poster image.
+    video_status: Mapped[str | None] = mapped_column(String(16))
+    video_attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    video_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    video_error: Mapped[str | None] = mapped_column(String(255))
+    # [{"name": "720p", "width": 1280, "height": 720, "bandwidth": 2928000}, ...]
+    hls_renditions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    thumbnail_key: Mapped[str | None] = mapped_column(String(128))
+    duration_seconds: Mapped[float | None] = mapped_column(Float)
 
 
 class LessonMaterial(UUIDPkMixin, CreatedAtMixin, Base):

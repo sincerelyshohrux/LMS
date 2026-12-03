@@ -72,16 +72,14 @@ class Storage:
         )
         return url
 
-    def presign_get(self, key: str, *, content_type: str, disposition: str, expires: int) -> str:
+    def presign_get(
+        self, key: str, *, content_type: str, disposition: str | None = None, expires: int
+    ) -> str:
+        params = {"Bucket": self.bucket, "Key": key, "ResponseContentType": content_type}
+        if disposition:
+            params["ResponseContentDisposition"] = disposition
         url: str = self._public.generate_presigned_url(
-            "get_object",
-            Params={
-                "Bucket": self.bucket,
-                "Key": key,
-                "ResponseContentType": content_type,
-                "ResponseContentDisposition": disposition,
-            },
-            ExpiresIn=expires,
+            "get_object", Params=params, ExpiresIn=expires
         )
         return url
 
@@ -141,6 +139,46 @@ class Storage:
         finally:
             body.close()
         return data
+
+    async def download_to(self, key: str, path: str) -> None:
+        await asyncio.to_thread(self._internal.download_file, self.bucket, key, path)
+
+    async def upload_from(self, path: str, key: str, content_type: str) -> None:
+        await asyncio.to_thread(
+            self._internal.upload_file,
+            path,
+            self.bucket,
+            key,
+            ExtraArgs={"ContentType": content_type},
+        )
+
+    async def read_text(self, key: str) -> str:
+        result = await asyncio.to_thread(self._internal.get_object, Bucket=self.bucket, Key=key)
+        body = result["Body"]
+        try:
+            data: bytes = await asyncio.to_thread(body.read)
+        finally:
+            body.close()
+        return data.decode("utf-8")
+
+    async def delete_prefix(self, prefix: str) -> int:
+        """Delete every object under `prefix` (which must end with "/")."""
+        if not prefix.endswith("/"):
+            raise ValueError("prefix must end with '/'")
+
+        def run() -> int:
+            deleted = 0
+            paginator = self._internal.get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
+                keys = [{"Key": obj["Key"]} for obj in page.get("Contents", [])]
+                if keys:
+                    self._internal.delete_objects(
+                        Bucket=self.bucket, Delete={"Objects": keys, "Quiet": True}
+                    )
+                    deleted += len(keys)
+            return deleted
+
+        return await asyncio.to_thread(run)
 
     async def delete(self, key: str) -> None:
         await asyncio.to_thread(self._internal.delete_object, Bucket=self.bucket, Key=key)

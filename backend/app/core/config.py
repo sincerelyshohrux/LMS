@@ -61,6 +61,15 @@ class Settings(BaseSettings):
         "image/png",
         "image/jpeg",
     ]
+    # Lesson videos are transcoded to HLS (several qualities) plus a poster image by a
+    # separate worker (`arq app.worker.VideoWorkerSettings`) that needs ffmpeg/ffprobe.
+    media_transcode_enabled: bool = True
+    media_ffmpeg_path: str = "ffmpeg"
+    media_ffprobe_path: str = "ffprobe"
+    media_hls_segment_seconds: int = Field(default=6, ge=2, le=20)
+    media_transcode_timeout_seconds: int = Field(default=4 * 3600, ge=60)
+    media_transcode_max_attempts: int = Field(default=3, ge=1, le=10)
+    media_transcode_concurrency: int = Field(default=1, ge=1, le=8)
 
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
