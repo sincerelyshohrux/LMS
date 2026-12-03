@@ -51,12 +51,13 @@ import {
 } from '@/shared/ui/primitives'
 
 import { GroupAssignmentsTab } from '@/features/assignments/GroupAssignmentsTab'
+import { GroupAttendanceTab } from '@/features/attendance/GroupAttendanceTab'
 
 import { GroupFormDialog } from './GroupFormDialog'
 import { formatSchedule } from './schedule'
 import { GroupStatusBadge, MemberStatusBadge, ProgressBar } from './ui'
 
-const TABS = ['members', 'lessons', 'assignments', 'progress'] as const
+const TABS = ['members', 'lessons', 'assignments', 'attendance', 'progress'] as const
 type Tab = (typeof TABS)[number]
 
 export function GroupDetailPage() {
@@ -87,6 +88,7 @@ export function GroupDetailPage() {
                 <TabsTrigger value="members">{t('groups.tabMembers')}</TabsTrigger>
                 <TabsTrigger value="lessons">{t('groups.tabLessons')}</TabsTrigger>
                 <TabsTrigger value="assignments">{t('assignments.tab')}</TabsTrigger>
+                <TabsTrigger value="attendance">{t('attendance.tab')}</TabsTrigger>
                 <TabsTrigger value="progress">{t('groups.tabProgress')}</TabsTrigger>
               </TabsList>
               <TabsContent value="members">
@@ -97,6 +99,9 @@ export function GroupDetailPage() {
               </TabsContent>
               <TabsContent value="assignments">
                 <GroupAssignmentsTab group={group.data} />
+              </TabsContent>
+              <TabsContent value="attendance">
+                <GroupAttendanceTab group={group.data} />
               </TabsContent>
               <TabsContent value="progress">
                 <ProgressTab group={group.data} />

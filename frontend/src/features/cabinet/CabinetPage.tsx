@@ -1,5 +1,4 @@
-import { BookOpen, CalendarCheck, ChevronRight, Mail, Phone, Snowflake, User, type LucideIcon } from 'lucide-react'
-import { motion } from 'motion/react'
+import { BookOpen, ChevronRight, Mail, Phone, Snowflake, User, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
@@ -9,28 +8,12 @@ import { useMyGroups } from '@/shared/api/academics'
 import { useMyAssignments } from '@/shared/api/assignments'
 import { useMe } from '@/shared/auth/AuthProvider'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
-import { staggerChild, staggerParent } from '@/shared/components/motion'
 import { KnowledgeCoreScene } from '@/shared/three'
-import { Avatar, Badge, Card } from '@/shared/ui/primitives'
+import { Avatar, Card } from '@/shared/ui/primitives'
 
 import { AssignmentList } from './AssignmentList'
 import { CabinetShell } from './CabinetShell'
-
-/** A module that arrives in a later phase: visibly inactive, not clickable. */
-function UpcomingModule({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
-  const { t } = useTranslation()
-  return (
-    <motion.li variants={staggerChild}>
-      <Card className="flex items-center gap-4 p-4 opacity-70" aria-disabled>
-        <div className="rounded-xl bg-surface-2 p-2.5 text-muted">
-          <Icon className="size-5" />
-        </div>
-        <span className="flex-1 font-medium">{label}</span>
-        <Badge>{t('common.soon')}</Badge>
-      </Card>
-    </motion.li>
-  )
-}
+import { MyAttendance } from './MyAttendance'
 
 function ProfileRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
@@ -148,9 +131,7 @@ export function CabinetPage() {
         </DataState>
       </section>
 
-      <motion.ul variants={staggerParent} initial="hidden" animate="show" className="grid gap-3">
-        <UpcomingModule icon={CalendarCheck} label={t('cabinet.attendance')} />
-      </motion.ul>
+      <MyAttendance />
     </CabinetShell>
   )
 }

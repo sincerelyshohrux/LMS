@@ -395,3 +395,52 @@ export interface MyAssignment extends Omit<Assignment, 'students_total' | 'submi
 export interface MyAssignmentDetail extends MyAssignment {
   submissions: Submission[]
 }
+
+// -- attendance --------------------------------------------------------------
+
+export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused'
+
+export interface AttendanceCounts {
+  present: number
+  absent: number
+  late: number
+  excused: number
+  percent: number | null
+}
+
+export interface DayRosterRow {
+  student: PersonBrief
+  membership_status: MembershipStatus | null
+  status: AttendanceStatus | null
+  marked_at: string | null
+}
+
+export type AttendanceLockReason =
+  'DATE_IN_FUTURE' | 'DATE_BEFORE_START' | 'GROUP_CLOSED' | 'EDIT_PAST_FORBIDDEN' | 'NO_PERMISSION'
+
+export interface DayAttendance {
+  date: string
+  today: string
+  session_exists: boolean
+  can_edit: boolean
+  locked_reason: AttendanceLockReason | null
+  rows: DayRosterRow[]
+}
+
+export interface StudentAttendanceRow {
+  student: PersonBrief
+  membership_status: MembershipStatus | null
+  marks: (AttendanceStatus | null)[]
+  counts: AttendanceCounts
+}
+
+export interface GroupAttendance {
+  sessions: string[]
+  students: StudentAttendanceRow[]
+}
+
+export interface MyGroupAttendance {
+  group: { id: UUID; name: string }
+  counts: AttendanceCounts
+  marks: { date: string; status: AttendanceStatus }[]
+}
