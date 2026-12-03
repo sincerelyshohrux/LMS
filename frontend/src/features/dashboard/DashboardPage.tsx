@@ -12,6 +12,7 @@ import { KnowledgeCoreScene } from '@/shared/three'
 import { Avatar, Card, Skeleton } from '@/shared/ui/primitives'
 
 import { actionLabel } from '../activity/labels'
+import { KpiSection } from './KpiSection'
 
 interface MetricQuery {
   data?: number
@@ -114,13 +115,31 @@ export function DashboardPage() {
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         {can('staff.view') && (
-          <Stat label={t('dashboard.staffCount')} query={total(staff)} icon={Users} tone="bg-primary/15 text-primary" to="/staff" />
+          <Stat
+            label={t('dashboard.staffCount')}
+            query={total(staff)}
+            icon={Users}
+            tone="bg-primary/15 text-primary"
+            to="/staff"
+          />
         )}
         {can('student.view') && (
-          <Stat label={t('dashboard.studentCount')} query={total(students)} icon={GraduationCap} tone="bg-accent/15 text-accent" to="/students" />
+          <Stat
+            label={t('dashboard.studentCount')}
+            query={total(students)}
+            icon={GraduationCap}
+            tone="bg-accent/15 text-accent"
+            to="/students"
+          />
         )}
         {can('branch.view') && (
-          <Stat label={t('dashboard.branchCount')} query={activeBranches} icon={Building2} tone="bg-success/15 text-success" to="/branches" />
+          <Stat
+            label={t('dashboard.branchCount')}
+            query={activeBranches}
+            icon={Building2}
+            tone="bg-success/15 text-success"
+            to="/branches"
+          />
         )}
         {can('audit.view') && (
           <Stat
@@ -133,6 +152,8 @@ export function DashboardPage() {
           />
         )}
       </motion.div>
+
+      {can('dashboard.view') && <KpiSection />}
 
       {can('audit.view') && (
         <Card className="overflow-hidden">
@@ -165,7 +186,11 @@ export function DashboardPage() {
                     </p>
                     <p className="text-xs text-muted">{log.actor?.role_name}</p>
                   </div>
-                  <time className="shrink-0 text-xs text-muted" dateTime={log.created_at} title={formatDateTime(log.created_at)}>
+                  <time
+                    className="shrink-0 text-xs text-muted"
+                    dateTime={log.created_at}
+                    title={formatDateTime(log.created_at)}
+                  >
                     {formatRelative(log.created_at)}
                   </time>
                 </motion.li>

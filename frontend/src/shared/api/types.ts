@@ -444,3 +444,31 @@ export interface MyGroupAttendance {
   counts: AttendanceCounts
   marks: { date: string; status: AttendanceStatus }[]
 }
+
+// -- dashboard ---------------------------------------------------------------
+
+export interface Ratio {
+  numerator: number
+  denominator: number
+  percent: number | null
+}
+
+export interface DashboardOverview {
+  days: number
+  active_students: number
+  active_groups: number
+  assignment_completion: Ratio
+  attendance: Ratio
+}
+
+export interface TeacherKpi {
+  teacher_id: UUID
+  full_name: string
+  branch_id: UUID | null
+  active_groups: number
+  reviews: number
+  avg_review_hours: number | null
+  ungraded: number
+  attendance_on_time: Ratio
+  releases_vs_plan: Ratio
+}
