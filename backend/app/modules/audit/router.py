@@ -7,11 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.core.pagination import Page, PageParams, page_params
 from app.core.permissions import Principal, require_permission
-from app.modules.audit import service
+from app.modules.audit import dashboard, service
 from app.modules.audit.schemas import (
     AuditLogOut,
+    DashboardOverview,
     LoginHistoryOut,
     StaffActivityOut,
+    TeacherKpi,
     UserBriefOut,
 )
 
@@ -103,3 +105,25 @@ async def staff_activity(
         )
         for r in rows
     ]
+
+
+@router.get("/dashboard/overview", response_model=DashboardOverview)
+async def dashboard_overview(
+    branch_id: uuid.UUID | None = None,
+    days: int = Query(30, ge=1, le=365),
+    principal: Principal = Depends(require_permission("dashboard.view")),
+    session: AsyncSession = Depends(get_session),
+) -> DashboardOverview:
+    """Centre overview: active students and groups, assignment completion, attendance."""
+    return await dashboard.overview(session, principal, branch_id, days)
+
+
+@router.get("/dashboard/teachers", response_model=list[TeacherKpi])
+async def dashboard_teachers(
+    branch_id: uuid.UUID | None = None,
+    days: int = Query(30, ge=1, le=365),
+    principal: Principal = Depends(require_permission("dashboard.view")),
+    session: AsyncSession = Depends(get_session),
+) -> list[TeacherKpi]:
+    """Per-teacher KPIs for teachers of open groups in scope (SPEC FIX-33)."""
+    return await dashboard.teacher_kpis(session, principal, branch_id, days)

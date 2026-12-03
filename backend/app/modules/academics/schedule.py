@@ -54,3 +54,15 @@ def schedule_to_json(slots: list[Any]) -> list[dict[str, Any]]:
         for s in slots
     ]
     return sorted(data, key=lambda d: (d["weekday"], d["start_time"]))
+
+
+def scheduled_dates(schedule: list[dict[str, Any]], first: date, last: date) -> list[date]:
+    """Calendar days in [first, last] that have at least one scheduled session."""
+    weekdays = {weekday for weekday, _ in _slots(schedule)}
+    days: list[date] = []
+    day = first
+    while day <= last:
+        if day.isoweekday() in weekdays:
+            days.append(day)
+        day += timedelta(days=1)
+    return days

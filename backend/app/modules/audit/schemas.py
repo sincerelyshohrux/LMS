@@ -57,3 +57,31 @@ class StaffActivityOut(BaseModel):
     failed_logins: int
     actions: int
     last_action_at: datetime | None
+
+
+class Ratio(BaseModel):
+    numerator: int
+    denominator: int
+    percent: float | None  # None when the denominator is zero
+
+
+class DashboardOverview(BaseModel):
+    days: int
+    active_students: int
+    active_groups: int
+    # Submitted (assignment, student) pairs / (assignments past deadline x active members).
+    assignment_completion: Ratio
+    # (present + late) / (present + late + absent) over marks in the window.
+    attendance: Ratio
+
+
+class TeacherKpi(BaseModel):
+    teacher_id: uuid.UUID
+    full_name: str
+    branch_id: uuid.UUID | None
+    active_groups: int
+    reviews: int  # grades and returns in the window
+    avg_review_hours: float | None
+    ungraded: int  # latest versions still waiting, right now
+    attendance_on_time: Ratio
+    releases_vs_plan: Ratio

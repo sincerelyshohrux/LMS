@@ -9,6 +9,7 @@ lessons, groups, membership, lesson releases, progress, group-level scope) done.
 (media: direct-to-storage uploads, lesson video and materials, signed playback) done. Phase 4
 (assignments: versioned submissions, grading, return for rework, teacher review queue) done.
 Phase 5 (attendance: daily marks, past-day edit rule, per-student percentages) done.
+Phase 6 (owner dashboard: centre overview and teacher KPIs next to the activity feed) done.
 
 ## Quick start (Docker)
 
@@ -200,3 +201,15 @@ Key decisions:
   plus anyone already marked that day, so students who left keep their history. Percentage =
   (present + late) / (present + late + absent); excused marks do not count. Every change is
   written to the audit log as `attendance.mark`.
+- **Owner dashboard.** `GET /dashboard/overview` and `GET /dashboard/teachers`
+  (`dashboard.view`, optional `days` window and, for centre-wide viewers, `branch_id`; the
+  data scope always applies). The activity feed (`/audit-logs`, filterable by staff member,
+  action, date range and branch) and staff logins (`/activity/staff`) come from Phase 1.
+  Definitions (SPEC FIX-33): active students = active student accounts; assignment
+  completion = submitted (assignment, student) pairs / (assignments whose deadline passed in
+  the window x active members); average attendance as above; review time = avg(graded or
+  returned − submitted) of the teacher's reviews in the window (a return uses the version's
+  update time, as it has no `graded_at`); ungraded = latest versions still `submitted` in the
+  teacher's open groups; attendance on time = scheduled days before today in the window whose
+  attendance was first saved on that Tashkent day / those days; releases vs plan = released /
+  min(held sessions, course lessons) over active groups.

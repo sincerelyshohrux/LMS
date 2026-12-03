@@ -10,7 +10,7 @@ import asyncio
 import getpass
 import os
 import sys
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -251,6 +251,7 @@ async def _seed_assignments(session: AsyncSession) -> str:
 
 async def _seed_attendance(session: AsyncSession) -> str:
     """Marks for the scheduled PY-1 days of the last two weeks (before today)."""
+    from app.modules.academics.schedule import TASHKENT
     from app.modules.attendance.models import AttendanceMark, AttendanceSession
     from app.modules.attendance.service import today_tashkent
 
@@ -272,7 +273,14 @@ async def _seed_attendance(session: AsyncSession) -> str:
     ]
     pattern = ["present", "present", "late", "present", "absent", "excused"]
     for i, day in enumerate(days):
-        att = AttendanceSession(group_id=group.id, session_date=day, created_by=teacher.id)
+        # Taken during the lesson, except every fourth day (late, for the on-time KPI).
+        taken = day if i % 4 else day + timedelta(days=1)
+        att = AttendanceSession(
+            group_id=group.id,
+            session_date=day,
+            created_by=teacher.id,
+            created_at=datetime.combine(taken, time(15, 0), TASHKENT),
+        )
         session.add(att)
         await session.flush()
         session.add(
