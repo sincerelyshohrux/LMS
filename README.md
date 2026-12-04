@@ -138,6 +138,41 @@ Options: `BACKUP_DIR=/Volumes/External/lms-backups` (keep copies off the machine
 `BACKUP_KEEP_DAYS=30`. Backups contain personal data: the folders are created with `chmod 700`
 and `backups/` is git-ignored.
 
+### Offsite copies (encrypted)
+
+A backup on the same machine dies with the machine. With the variables below, `backup.sh` also
+packs the night's backup into one AES-256 encrypted archive (`<timestamp>.tar.enc` plus a
+`.sha256`) and copies it to an external disk, an S3-compatible bucket, or both. Nothing leaves
+the machine unencrypted: without a passphrase file the offsite step refuses to run.
+
+```bash
+# once: a random passphrase, readable only by you. Keep a copy OFF this machine (a password
+# manager): without it the offsite archives cannot be opened.
+openssl rand -base64 32 > ~/.lms-backup-pass && chmod 600 ~/.lms-backup-pass
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `BACKUP_PASSPHRASE_FILE` | file holding the passphrase (required for offsite copies) |
+| `OFFSITE_DIR` | external disk or mounted share, e.g. `/Volumes/Backup/lms`; old archives beyond `OFFSITE_KEEP_DAYS` (60) are deleted |
+| `OFFSITE_S3_URI` | e.g. `s3://my-bucket/lms` (AWS S3, Backblaze B2, Cloudflare R2, ...) |
+| `OFFSITE_S3_ENDPOINT` | the provider's S3 endpoint; omit for AWS |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | bucket credentials, from the environment |
+
+Give the bucket key permission to upload only (no delete), and set the retention as a lifecycle
+rule on the bucket (for example: delete objects after 90 days). The upload runs the official
+`amazon/aws-cli` image, so nothing extra is installed.
+For the nightly cron job put the variables in a file readable only by you
+(`~/.lms-backup.env`, `chmod 600`, lines like `export OFFSITE_DIR=...`) and start the cron
+line with `. ~/.lms-backup.env &&`.
+
+To restore from an offsite archive, decrypt it into a folder first:
+
+```bash
+BACKUP_PASSPHRASE_FILE=~/.lms-backup-pass scripts/backup-decrypt.sh /Volumes/Backup/lms/20261204-030000.tar.enc
+scripts/restore.sh backups/20261204-030000
+```
+
 Run it every night at 03:00 with cron (`crontab -e`, one line; use your own path):
 
 ```bash
@@ -154,6 +189,32 @@ scripts/restore.sh backups/20261204-030000
 If the code is newer than the backup, apply migrations afterwards:
 `docker compose exec api alembic upgrade head`. Test a restore now and then: a backup you have
 never restored is only a hope.
+
+## Load test
+
+`scripts/loadtest.sh` measures how many people the API serves at once, on a separate copy:
+it creates the database `lms_load`, fills it with a centre of realistic size (2000 students,
+100 groups, three months of attendance, payments and homework), starts a second API on
+`127.0.0.1:8001` with 4 worker processes and runs [k6](https://k6.io) (official Docker image)
+inside the stack's network. The demo database and the dev API are not touched.
+
+```bash
+scripts/loadtest.sh                     # 300 users for 2 minutes
+VUS=1500 DURATION=1m scripts/loadtest.sh
+scripts/loadtest.sh --reset             # rebuild the load-test database first
+```
+
+About 75% of the virtual users are students going through their cabinet, 20% teachers and 5%
+administrators, each pausing 1-3 s between pages. The report (per-page timings, errors) is
+saved in `loadtest-results/` (git-ignored). The run fails if more than 1% of requests fail or
+the 95th percentile of page responses exceeds 500 ms.
+
+Measured on a MacBook (4 API workers, everything in Docker Desktop, December 2026):
+
+| Users at once | Requests/s | Errors | Median | 95th percentile |
+| --- | --- | --- | --- | --- |
+| 300 | ~150 | 0% | 3 ms | 9 ms |
+| 1500 | ~700 | 0% | 20-40 ms | 150 ms - 1.2 s (CPU-bound; varies with the machine's load) |
 
 ## End-to-end tests (Playwright)
 

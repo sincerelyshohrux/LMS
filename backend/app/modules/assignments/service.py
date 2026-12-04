@@ -11,9 +11,10 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Select, and_, func, select
+from sqlalchemy import ColumnElement, Select, exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.core.audit import diff, record_audit
 from app.core.errors import BadRequest, Conflict, NotFound
@@ -73,30 +74,22 @@ def _submission_not_found() -> NotFound:
     return NotFound("SUBMISSION_NOT_FOUND", "Submission not found")
 
 
-def _latest_versions() -> Any:
-    """Subquery: the latest version number per (assignment, student)."""
-    return (
-        select(
-            Submission.assignment_id.label("assignment_id"),
-            Submission.student_id.label("student_id"),
-            func.max(Submission.version).label("version"),
-        )
-        .group_by(Submission.assignment_id, Submission.student_id)
-        .subquery()
+def is_latest_submission() -> ColumnElement[bool]:
+    """Submission is the latest version for its (assignment, student): no newer one exists.
+
+    An anti-join on the (assignment_id, student_id, version) unique index, so it only touches
+    the rows the outer query selects (grouping the whole table instead grows with history).
+    """
+    newer = aliased(Submission)
+    return ~exists().where(
+        newer.assignment_id == Submission.assignment_id,
+        newer.student_id == Submission.student_id,
+        newer.version > Submission.version,
     )
 
 
 def _latest_only[*Ts](stmt: Select[*Ts]) -> Select[*Ts]:
-    latest = _latest_versions()
-    joined = stmt.join(
-        latest,
-        and_(
-            latest.c.assignment_id == Submission.assignment_id,
-            latest.c.student_id == Submission.student_id,
-            latest.c.version == Submission.version,
-        ),
-    )
-    return joined
+    return stmt.where(is_latest_submission())
 
 
 # ---------------------------------------------------------------------------

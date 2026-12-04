@@ -25,7 +25,13 @@ from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import notify
 from app.modules.payments.models import Invoice
 from app.modules.payments.schemas import Debtor, DebtorsSummary, ReminderSettings, RemindOut
-from app.modules.payments.service import _due_expr, _paid_expr, _scope, current_period
+from app.modules.payments.service import (
+    _due_expr,
+    _paid_expr,
+    _scope,
+    current_period,
+    paid_totals,
+)
 from app.modules.rewards.models import CenterSetting
 from app.modules.users.models import User
 
@@ -157,11 +163,13 @@ async def debtors_summary(
     session: AsyncSession, principal: Principal, branch_id: uuid.UUID | None, limit: int
 ) -> DebtorsSummary:
     """Total unpaid money in scope and the students who owe the most."""
-    left = (_due_expr() - _paid_expr()).label("left")
+    totals = paid_totals()
+    left = (_due_expr() - func.coalesce(totals.c.paid, 0)).label("left")
     per_invoice = (
         select(Invoice.student_id, left)
         .join(Group, Group.id == Invoice.group_id)
-        .where(_open_debt(), _scope(principal, branch_id))
+        .outerjoin(totals, totals.c.invoice_id == Invoice.id)
+        .where(Invoice.cancelled_at.is_(None), left > 0, _scope(principal, branch_id))
         .subquery()
     )
     per_student = (
@@ -173,26 +181,26 @@ async def debtors_summary(
         .group_by(per_invoice.c.student_id)
         .subquery()
     )
-    total, count = (
-        await session.execute(
-            select(func.coalesce(func.sum(per_student.c.debt), 0), func.count()).select_from(
-                per_student
-            )
-        )
-    ).one()
+    # One pass: the window totals ride along with the top rows (the debt is computed once).
     rows = (
         await session.execute(
-            select(User, per_student.c.debt, per_student.c.months)
+            select(
+                User,
+                per_student.c.debt,
+                per_student.c.months,
+                func.sum(per_student.c.debt).over().label("total"),
+                func.count().over().label("debtors"),
+            )
             .join(per_student, per_student.c.student_id == User.id)
             .order_by(per_student.c.debt.desc(), User.full_name)
             .limit(limit)
         )
     ).all()
     return DebtorsSummary(
-        total_debt=int(total),
-        debtors=int(count),
+        total_debt=int(rows[0].total) if rows else 0,
+        debtors=int(rows[0].debtors) if rows else 0,
         top=[
-            Debtor(student=PersonBrief.model_validate(u), debt=int(d), months=int(m))
-            for u, d, m in rows
+            Debtor(student=PersonBrief.model_validate(r[0]), debt=int(r.debt), months=int(r.months))
+            for r in rows
         ],
     )

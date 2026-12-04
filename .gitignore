@@ -31,3 +31,6 @@ backups/
 # Playwright
 test-results/
 playwright-report/
+
+# Load test reports (scripts/loadtest.sh)
+loadtest-results/

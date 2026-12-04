@@ -38,6 +38,7 @@ from app.modules.academics.models import (
 from app.modules.academics.schedule import TASHKENT, scheduled_dates, sessions_held
 from app.modules.access.models import DataScope, UserType
 from app.modules.assignments.models import Assignment, Submission, SubmissionStatus
+from app.modules.assignments.service import is_latest_submission
 from app.modules.attendance.models import AttendanceMark, AttendanceSession
 from app.modules.audit.schemas import (
     DashboardOverview,
@@ -191,30 +192,14 @@ async def teacher_kpis(
             acc[uid].review_seconds = float(seconds or 0)
 
     # Latest versions still waiting for a grade, per group.
-    latest = (
-        select(
-            Submission.assignment_id,
-            Submission.student_id,
-            func.max(Submission.version).label("version"),
-        )
-        .group_by(Submission.assignment_id, Submission.student_id)
-        .subquery()
-    )
     for gid, n in (
         await session.execute(
             select(Assignment.group_id, func.count())
             .select_from(Submission)
-            .join(
-                latest,
-                and_(
-                    latest.c.assignment_id == Submission.assignment_id,
-                    latest.c.student_id == Submission.student_id,
-                    latest.c.version == Submission.version,
-                ),
-            )
             .join(Assignment, Assignment.id == Submission.assignment_id)
             .where(
                 Submission.status == SubmissionStatus.SUBMITTED,
+                is_latest_submission(),
                 Assignment.group_id.in_(open_ids),
             )
             .group_by(Assignment.group_id)
