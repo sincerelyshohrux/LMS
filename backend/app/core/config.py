@@ -79,13 +79,34 @@ class Settings(BaseSettings):
     audit_retention_months: int = Field(default=24, ge=0)
     login_history_retention_months: int = Field(default=12, ge=0)
     notification_retention_days: int = Field(default=90, ge=1)
+    # Largest request body the API accepts (files go straight to storage, never through here).
+    max_request_body_bytes: int = Field(default=2 * 1024**2, ge=64 * 1024)
+    # Per client IP and minute, for endpoints that need no access token.
+    public_rate_per_ip_per_minute: int = Field(default=30, ge=1)
+    refresh_rate_per_ip_per_minute: int = Field(default=60, ge=1)
 
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
-        if self.env == "production" and not self.refresh_cookie_secure:
-            raise ValueError("REFRESH_COOKIE_SECURE must be true in production")
-        if self.env == "production" and self.s3_secret_key.get_secret_value() == "lms-local-secret":
-            raise ValueError("S3_SECRET_KEY must be set in production")
+        """Refuse to start in production with the development defaults still in place."""
+        if self.env != "production":
+            return self
+        problems: list[str] = []
+        if not self.refresh_cookie_secure:
+            problems.append("REFRESH_COOKIE_SECURE must be true")
+        if self.s3_secret_key.get_secret_value() == "lms-local-secret":
+            problems.append("S3_SECRET_KEY must be set")
+        if self.s3_access_key == "lms-local":
+            problems.append("S3_ACCESS_KEY must be set")
+        secret = self.jwt_secret.get_secret_value()
+        if "change-me" in secret or len(set(secret)) < 10:
+            problems.append("JWT_SECRET must be a long random value")
+        if "lms:lms@" in self.database_url:
+            problems.append("DATABASE_URL must not use the development password")
+        insecure = [o for o in self.cors_origins if not o.startswith("https://")]
+        if insecure:
+            problems.append(f"CORS_ORIGINS must be https:// only (got {insecure})")
+        if problems:
+            raise ValueError("Unsafe production settings: " + "; ".join(problems))
         return self
 
 

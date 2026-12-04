@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.core.db import dispose_engine, get_sessionmaker
 from app.core.errors import register_error_handlers
-from app.core.http_security import SecurityHeadersMiddleware
+from app.core.http_security import BodySizeLimitMiddleware, SecurityHeadersMiddleware
 from app.core.logging import RequestContextMiddleware, configure_logging
 from app.core.redis import close_redis, get_redis
 from app.modules.academics.router import cabinet_router, courses_router, groups_router
@@ -19,9 +19,13 @@ from app.modules.attendance.router import attendance_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.branches.router import router as branches_router
+from app.modules.certificates.router import certificates_router
+from app.modules.leads.router import leads_router
 from app.modules.media.router import media_router
+from app.modules.monitoring.router import monitoring_router
 from app.modules.notifications.router import notifications_router
 from app.modules.payments.router import payments_router
+from app.modules.progress.router import progress_router
 from app.modules.quizzes.router import quizzes_router
 from app.modules.reports.router import reports_router
 from app.modules.rewards.router import rewards_router
@@ -74,6 +78,7 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(BodySizeLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
@@ -97,6 +102,10 @@ def create_app() -> FastAPI:
         notifications_router,
         schedule_router,
         reports_router,
+        progress_router,
+        leads_router,
+        certificates_router,
+        monitoring_router,
         audit_router,
     ):
         api.include_router(router)

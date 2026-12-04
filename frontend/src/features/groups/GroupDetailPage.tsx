@@ -53,6 +53,7 @@ import {
 
 import { GroupAssignmentsTab } from '@/features/assignments/GroupAssignmentsTab'
 import { GroupAttendanceTab } from '@/features/attendance/GroupAttendanceTab'
+import { GroupCertificatesTab } from '@/features/certificates/GroupCertificatesTab'
 import { GroupQuizzesTab } from '@/features/quizzes/GroupQuizzesTab'
 import { GroupCoinsTab } from '@/features/rewards/GroupCoinsTab'
 
@@ -60,7 +61,16 @@ import { GroupFormDialog } from './GroupFormDialog'
 import { formatSchedule } from './schedule'
 import { GroupStatusBadge, MemberStatusBadge, ProgressBar } from './ui'
 
-const TABS = ['members', 'lessons', 'assignments', 'quizzes', 'attendance', 'progress', 'coins'] as const
+const TABS = [
+  'members',
+  'lessons',
+  'assignments',
+  'quizzes',
+  'attendance',
+  'progress',
+  'certificates',
+  'coins',
+] as const
 type Tab = (typeof TABS)[number]
 
 export function GroupDetailPage() {
@@ -96,6 +106,7 @@ export function GroupDetailPage() {
                 <TabsTrigger value="quizzes">{t('quizzes.tab')}</TabsTrigger>
                 <TabsTrigger value="attendance">{t('attendance.tab')}</TabsTrigger>
                 <TabsTrigger value="progress">{t('groups.tabProgress')}</TabsTrigger>
+                <TabsTrigger value="certificates">{t('certificates.tab')}</TabsTrigger>
                 {showCoins && <TabsTrigger value="coins">{t('rewards.tab')}</TabsTrigger>}
               </TabsList>
               <TabsContent value="members">
@@ -115,6 +126,9 @@ export function GroupDetailPage() {
               </TabsContent>
               <TabsContent value="progress">
                 <ProgressTab group={group.data} />
+              </TabsContent>
+              <TabsContent value="certificates">
+                <GroupCertificatesTab groupId={group.data.id} />
               </TabsContent>
               {showCoins && (
                 <TabsContent value="coins">

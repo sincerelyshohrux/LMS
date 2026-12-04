@@ -105,8 +105,17 @@ async def _http_handler(_: Request, exc: Exception) -> JSONResponse:
     )
 
 
-async def _unhandled_handler(_: Request, exc: Exception) -> JSONResponse:
+async def _unhandled_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("unhandled error", exc_info=exc)
+    from app.modules.monitoring.service import record
+
+    await record(
+        "server",
+        type(exc).__name__,
+        str(exc),
+        path=request.url.path,
+        method=request.method,
+    )
     return JSONResponse(error_body("INTERNAL_ERROR", "Internal server error"), status_code=500)
 
 

@@ -1,6 +1,7 @@
 import {
   History,
   KeyRound,
+  LineChart,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -16,13 +17,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
-import {
-  useBranches,
-  usePeople,
-  useResetPassword,
-  useSetPersonActive,
-  type PeopleKind,
-} from '@/shared/api/queries'
+import { useBranches, usePeople, useResetPassword, useSetPersonActive, type PeopleKind } from '@/shared/api/queries'
 import type { User } from '@/shared/api/types'
 import { useAuth } from '@/shared/auth/AuthProvider'
 import { AnimatedPage } from '@/shared/components/motion'
@@ -202,7 +197,11 @@ export function PeoplePage({ kind }: { kind: PeopleKind }) {
                   </Th>
                 </tr>
               </thead>
-              <motion.tbody initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.03 } } }}>
+              <motion.tbody
+                initial="hidden"
+                animate="show"
+                variants={{ show: { transition: { staggerChildren: 0.03 } } }}
+              >
                 {rows.map((u) => (
                   <motion.tr
                     key={u.id}
@@ -258,6 +257,13 @@ export function PeoplePage({ kind }: { kind: PeopleKind }) {
                           {isStaff && (
                             <MenuItem onSelect={() => setPermsFor(u)}>
                               <ShieldCheck /> {t('staff.permissions')}
+                            </MenuItem>
+                          )}
+                          {!isStaff && (
+                            <MenuItem asChild>
+                              <Link to={`/students/${u.id}/progress`}>
+                                <LineChart /> {t('progress.open')}
+                              </Link>
                             </MenuItem>
                           )}
                           {isStaff && can('audit.view') && (

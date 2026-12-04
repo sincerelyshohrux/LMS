@@ -26,6 +26,7 @@ class NotificationKind:
     REWARD_ISSUED = "reward.issued"
     REWARD_REJECTED = "reward.rejected"
     INVOICE_DUE = "invoice.due"
+    CERTIFICATE_ISSUED = "certificate.issued"
 
 
 class Notification(UUIDPkMixin, CreatedAtMixin, Base):

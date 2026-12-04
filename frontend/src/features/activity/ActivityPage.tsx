@@ -1,4 +1,4 @@
-import { Activity, CheckCircle2, ChevronDown, LogIn, ScrollText, Users, X, XCircle } from 'lucide-react'
+import { Activity, Bug, CheckCircle2, ChevronDown, LogIn, ScrollText, Users, X, XCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -29,10 +29,11 @@ import {
   Th,
 } from '@/shared/ui/primitives'
 
+import { ErrorsTab } from './ErrorsTab'
 import { actionLabel, deviceLabel, failureLabel } from './labels'
 
-type Tab = 'staff' | 'logins' | 'actions'
-const TABS: Tab[] = ['staff', 'logins', 'actions']
+type Tab = 'staff' | 'logins' | 'actions' | 'errors'
+const TABS: Tab[] = ['staff', 'logins', 'actions', 'errors']
 
 /** A calendar day in Tashkent (UTC+5, no DST) as an ISO instant for the API. */
 function dayStart(d: string): string | undefined {
@@ -42,23 +43,27 @@ function dayEnd(d: string): string | undefined {
   return d ? `${d}T23:59:59+05:00` : undefined
 }
 
-function DateRange({
-  from,
-  to,
-  onChange,
-}: {
-  from: string
-  to: string
-  onChange: (from: string, to: string) => void
-}) {
+function DateRange({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
   const { t } = useTranslation()
   return (
     <>
       <Field label={t('activity.dateFrom')} htmlFor="date-from" className="flex-[1_1_9rem]">
-        <Input id="date-from" type="date" value={from} max={to || undefined} onChange={(e) => onChange(e.target.value, to)} />
+        <Input
+          id="date-from"
+          type="date"
+          value={from}
+          max={to || undefined}
+          onChange={(e) => onChange(e.target.value, to)}
+        />
       </Field>
       <Field label={t('activity.dateTo')} htmlFor="date-to" className="flex-[1_1_9rem]">
-        <Input id="date-to" type="date" value={to} min={from || undefined} onChange={(e) => onChange(from, e.target.value)} />
+        <Input
+          id="date-to"
+          type="date"
+          value={to}
+          min={from || undefined}
+          onChange={(e) => onChange(from, e.target.value)}
+        />
       </Field>
     </>
   )
@@ -127,7 +132,9 @@ function StaffTab({ onPick }: { onPick: (a: StaffActivity) => void }) {
                   {r.last_login_at ? formatRelative(r.last_login_at) : t('staff.neverLoggedIn')}
                 </Td>
                 <Td className="text-right">{r.logins}</Td>
-                <Td className={cn('text-right', r.failed_logins > 0 && 'font-semibold text-danger')}>{r.failed_logins}</Td>
+                <Td className={cn('text-right', r.failed_logins > 0 && 'font-semibold text-danger')}>
+                  {r.failed_logins}
+                </Td>
                 <Td>
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2" aria-hidden>
@@ -239,7 +246,8 @@ function LoginsTab({ userId }: { userId: string | undefined }) {
                     </Badge>
                   ) : (
                     <Badge tone="danger">
-                      <XCircle className="size-3" aria-hidden /> {failureLabel(t, r.failure_reason) || t('activity.failure')}
+                      <XCircle className="size-3" aria-hidden />{' '}
+                      {failureLabel(t, r.failure_reason) || t('activity.failure')}
                     </Badge>
                   )}
                 </Td>
@@ -324,7 +332,9 @@ function ActionsTab({
             }}
           >
             <option value="">{t('common.all')}</option>
-            {userId && !actors.some((a) => a.user_id === userId) && <option value={userId}>{t('activity.selectedUser')}</option>}
+            {userId && !actors.some((a) => a.user_id === userId) && (
+              <option value={userId}>{t('activity.selectedUser')}</option>
+            )}
             {actors.map((a) => (
               <option key={a.user_id} value={a.user_id}>
                 {a.full_name}
@@ -378,7 +388,13 @@ function ActionsTab({
           }}
         />
       </div>
-      <DataState query={query} isEmpty={rows.length === 0} filtered={filtered} onClearFilters={reset} emptyIcon={<ScrollText />}>
+      <DataState
+        query={query}
+        isEmpty={rows.length === 0}
+        filtered={filtered}
+        onClearFilters={reset}
+        emptyIcon={<ScrollText />}
+      >
         <ul className="divide-y divide-border/60">
           {rows.map((log) => {
             const expanded = open === log.id
@@ -405,11 +421,18 @@ function ActionsTab({
                       {log.ip && ` · ${log.ip}`}
                     </p>
                   </div>
-                  <time className="shrink-0 text-xs text-muted" dateTime={log.created_at} title={formatDateTime(log.created_at)}>
+                  <time
+                    className="shrink-0 text-xs text-muted"
+                    dateTime={log.created_at}
+                    title={formatDateTime(log.created_at)}
+                  >
                     {formatRelative(log.created_at)}
                   </time>
                   {hasDetails && (
-                    <ChevronDown className={cn('size-4 text-muted transition-transform', expanded && 'rotate-180')} aria-hidden />
+                    <ChevronDown
+                      className={cn('size-4 text-muted transition-transform', expanded && 'rotate-180')}
+                      aria-hidden
+                    />
                   )}
                 </button>
                 <AnimatePresence initial={false}>
@@ -474,6 +497,9 @@ export function ActivityPage() {
             <TabsTrigger value="actions">
               <ScrollText className="size-4" aria-hidden /> {t('activity.tabActions')}
             </TabsTrigger>
+            <TabsTrigger value="errors">
+              <Bug className="size-4" aria-hidden /> {t('monitoring.tab')}
+            </TabsTrigger>
           </TabsList>
           {userId && tab !== 'staff' && (
             <Badge tone="primary" className="gap-2 py-1 pr-1">
@@ -498,6 +524,9 @@ export function ActivityPage() {
         </TabsContent>
         <TabsContent value="actions">
           <ActionsTab userId={userId} actors={actors.data ?? []} onActorChange={(id) => update({ user: id })} />
+        </TabsContent>
+        <TabsContent value="errors">
+          <ErrorsTab />
         </TabsContent>
       </Tabs>
     </AnimatedPage>

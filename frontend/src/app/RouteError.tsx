@@ -1,12 +1,19 @@
 import { TriangleAlert } from 'lucide-react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
 
+import { reportError } from '@/shared/lib/reportError'
 import { Button } from '@/shared/ui/button'
 
 /** Shown instead of React Router's developer error screen when a page crashes. */
 export function RouteError() {
   const { t } = useTranslation()
+  const error = useRouteError()
+  useEffect(() => {
+    // 404s from the router are not crashes; chunk-load and render errors are.
+    if (!isRouteErrorResponse(error)) reportError(error)
+  }, [error])
   return (
     <div role="alert" className="grid min-h-dvh place-items-center p-6 text-center">
       <div className="grid max-w-sm justify-items-center gap-4">

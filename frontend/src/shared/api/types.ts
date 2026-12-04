@@ -789,6 +789,7 @@ export type NotificationKind =
   | 'reward.issued'
   | 'reward.rejected'
   | 'invoice.due'
+  | 'certificate.issued'
 
 export interface AppNotification {
   id: string
@@ -837,4 +838,155 @@ export interface TimetableGroup {
 export interface Timetable {
   groups: TimetableGroup[]
   clashes: Clash[]
+}
+
+// -- progress ----------------------------------------------------------------
+
+export interface ScoreSummary {
+  due: number
+  done: number
+  graded: number
+  average_percent: number | null
+}
+
+export interface GroupProgress {
+  group_id: UUID
+  group_name: string
+  course_title: string
+  group_status: string
+  membership_status: string
+  attendance: Ratio
+  homework: ScoreSummary
+  quizzes: ScoreSummary
+  coins_earned: number
+}
+
+export interface MonthProgress {
+  month: string
+  attendance: number | null
+  homework: number | null
+  quizzes: number | null
+}
+
+export interface StudentProgress {
+  student: PersonBrief
+  generated_at: string
+  groups: GroupProgress[]
+  months: MonthProgress[]
+}
+
+// -- leads -------------------------------------------------------------------
+
+export type LeadStatus = 'new' | 'contacted' | 'trial' | 'enrolled' | 'lost'
+export type LeadSource = 'instagram' | 'telegram' | 'referral' | 'walk_in' | 'call' | 'website' | 'other'
+
+export interface Ref {
+  id: UUID
+  name: string
+}
+
+export interface Lead {
+  id: UUID
+  full_name: string
+  phone: string
+  branch_id: UUID
+  course: Ref | null
+  status: LeadStatus
+  source: LeadSource
+  note: string
+  trial_group: Ref | null
+  trial_date: string | null
+  assigned_to: PersonBrief | null
+  lost_reason: string | null
+  student_id: UUID | null
+  created_by: PersonBrief | null
+  created_at: string
+  updated_at: string
+}
+
+export interface LeadEvent {
+  id: UUID
+  kind: 'created' | 'status' | 'note'
+  from_status: LeadStatus | null
+  to_status: LeadStatus | null
+  text: string | null
+  created_by: PersonBrief | null
+  created_at: string
+}
+
+export interface LeadDetail extends Lead {
+  events: LeadEvent[]
+}
+
+export interface LeadBoard {
+  counts: Record<LeadStatus, number>
+  conversion_90d: number | null
+}
+
+export interface LeadInput {
+  full_name: string
+  phone: string
+  branch_id?: UUID | null
+  course_id?: UUID | null
+  source: LeadSource
+  note: string
+}
+
+export interface LeadConverted {
+  lead: LeadDetail
+  created: UserCreated
+  group_error: string | null
+}
+
+// -- certificates ------------------------------------------------------------
+
+export interface CertificateRules {
+  min_attendance: number
+  min_score: number
+}
+
+export interface Certificate {
+  id: UUID
+  code: string
+  student: PersonBrief | null
+  student_name: string
+  course_title: string
+  group_id: UUID
+  group_name: string
+  attendance_percent: number | null
+  score_percent: number | null
+  manual: boolean
+  issued_at: string
+  issued_by: PersonBrief | null
+  revoked_at: string | null
+  revoke_reason: string | null
+}
+
+export interface CertificateCandidate {
+  student: PersonBrief
+  membership_status: string
+  attendance_percent: number | null
+  score_percent: number | null
+  eligible: boolean
+  certificate: Certificate | null
+}
+
+export interface GroupCertificates {
+  rules: CertificateRules
+  candidates: CertificateCandidate[]
+}
+
+export interface IssueResult {
+  issued: Certificate[]
+  skipped: Record<UUID, 'NOT_ELIGIBLE' | 'ALREADY_ISSUED' | 'NOT_MEMBER'>
+}
+
+export interface CertificateCheck {
+  valid: boolean
+  code: string
+  student_name: string
+  course_title: string
+  group_name: string
+  issued_at: string
+  revoked: boolean
 }

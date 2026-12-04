@@ -248,7 +248,7 @@ export function BarChart({ series, columns, tick, format, max, ariaLabel, emptyT
   )
 }
 
-/** A single-series line with point markers; months without data leave a gap. */
+/** One line per series with point markers; months without data leave a gap. */
 export function LineChart({ series, columns, tick, format, max, ariaLabel, emptyText }: ChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const hover = useHover(columns.length, width)
@@ -256,14 +256,22 @@ export function LineChart({ series, columns, tick, format, max, ariaLabel, empty
   const top = ticks[ticks.length - 1]!
   const scaleY = (v: number) => PAD.top + (HEIGHT - PAD.top - PAD.bottom) * (1 - v / top)
   const x = (i: number) => PAD.left + hover.band * (i + 0.5)
-  const color = series[0]?.color
-  const points = columns.map((c, i) => (c.values[0] === null ? null : ([x(i), scaleY(c.values[0]!)] as const)))
-  let d = ''
-  points.forEach((p, i) => {
-    if (!p) return
-    d += `${i > 0 && points[i - 1] ? 'L' : 'M'}${p[0]},${p[1]}`
+  const lines = series.map((s, j) => {
+    const points = columns.map((c) => {
+      const v = c.values[j]
+      return v === null || v === undefined ? null : ([0, scaleY(v)] as [number, number])
+    })
+    points.forEach((p, i) => {
+      if (p) p[0] = x(i)
+    })
+    let d = ''
+    points.forEach((p, i) => {
+      if (!p) return
+      d += `${i > 0 && points[i - 1] ? 'L' : 'M'}${p[0]},${p[1]}`
+    })
+    return { color: s.color, name: s.name, points, d }
   })
-  const empty = points.every((p) => p === null)
+  const empty = lines.every((l) => l.points.every((p) => p === null))
 
   return (
     <div ref={ref} className="relative">
@@ -288,20 +296,31 @@ export function LineChart({ series, columns, tick, format, max, ariaLabel, empty
                 strokeOpacity={0.5}
               />
             )}
-            <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            {points.map((p, i) =>
-              p ? (
-                <circle
-                  key={columns[i]!.title}
-                  cx={p[0]}
-                  cy={p[1]}
-                  r={hover.index === i ? 5 : 4}
-                  fill={color}
-                  className={cn('stroke-surface')}
+            {lines.map((l) => (
+              <g key={l.name}>
+                <path
+                  d={l.d}
+                  fill="none"
+                  stroke={l.color}
                   strokeWidth={2}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
                 />
-              ) : null,
-            )}
+                {l.points.map((p, i) =>
+                  p ? (
+                    <circle
+                      key={columns[i]!.title}
+                      cx={p[0]}
+                      cy={p[1]}
+                      r={hover.index === i ? 5 : 4}
+                      fill={l.color}
+                      className={cn('stroke-surface')}
+                      strokeWidth={2}
+                    />
+                  ) : null,
+                )}
+              </g>
+            ))}
           </Frame>
         </svg>
       )}

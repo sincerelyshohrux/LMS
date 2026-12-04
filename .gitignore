@@ -24,3 +24,10 @@ dist/
 
 # Local docker compose tweaks
 docker-compose.override.yml
+
+# Local backups (scripts/backup.sh)
+backups/
+
+# Playwright
+test-results/
+playwright-report/

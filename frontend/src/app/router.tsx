@@ -128,6 +128,36 @@ const StudentSchedulePage = lazy(() =>
     default: m.StudentSchedulePage,
   })),
 );
+const StudentProgressPage = lazy(() =>
+  import("@/features/progress/StudentProgressPage").then((m) => ({
+    default: m.StudentProgressPage,
+  })),
+);
+const MyProgressPage = lazy(() =>
+  import("@/features/cabinet/StudentProgressPage").then((m) => ({
+    default: m.MyProgressPage,
+  })),
+);
+const LeadsPage = lazy(() =>
+  import("@/features/leads/LeadsPage").then((m) => ({
+    default: m.LeadsPage,
+  })),
+);
+const CertificatePage = lazy(() =>
+  import("@/features/certificates/CertificatePage").then((m) => ({
+    default: m.CertificatePage,
+  })),
+);
+const MyCertificatePage = lazy(() =>
+  import("@/features/certificates/CertificatePage").then((m) => ({
+    default: m.MyCertificatePage,
+  })),
+);
+const VerifyPage = lazy(() =>
+  import("@/features/certificates/VerifyPage").then((m) => ({
+    default: m.VerifyPage,
+  })),
+);
 const CabinetPage = lazy(() =>
   import("@/features/cabinet/CabinetPage").then((m) => ({
     default: m.CabinetPage,
@@ -167,6 +197,9 @@ export const router = createBrowserRouter([
     children: [
       { path: "/login", element: <LoginPage /> },
       { path: "/change-password", element: <ChangePasswordPage /> },
+      // Public: anyone can check a certificate code.
+      { path: "/verify", element: page(VerifyPage, {}) },
+      { path: "/verify/:code", element: page(VerifyPage, {}) },
       {
         element: <RequireAuth />,
         children: [
@@ -188,6 +221,18 @@ export const router = createBrowserRouter([
                       { kind: "students" },
                       "student.view",
                     ),
+                  },
+                  {
+                    path: "students/:studentId/progress",
+                    element: page(StudentProgressPage, {}, "student.view"),
+                  },
+                  {
+                    path: "leads",
+                    element: page(LeadsPage, {}, "lead.view"),
+                  },
+                  {
+                    path: "certificates/:certId",
+                    element: page(CertificatePage, {}, "group.view"),
                   },
                   {
                     path: "branches",
@@ -276,6 +321,14 @@ export const router = createBrowserRouter([
               {
                 path: "cabinet/rewards",
                 element: page(StudentRewardsPage, {}),
+              },
+              {
+                path: "cabinet/progress",
+                element: page(MyProgressPage, {}),
+              },
+              {
+                path: "cabinet/certificates/:certId",
+                element: page(MyCertificatePage, {}),
               },
             ],
           },

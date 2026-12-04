@@ -1,6 +1,8 @@
 import {
+  Award,
   BookOpen,
   CalendarDays,
+  LineChart,
   ChevronRight,
   Coins,
   Mail,
@@ -16,8 +18,10 @@ import { formatSchedule } from '@/features/groups/schedule'
 import { ProgressBar } from '@/features/groups/ui'
 import { useMyGroups } from '@/shared/api/academics'
 import { useMyAssignments } from '@/shared/api/assignments'
+import { useMyCertificates } from '@/shared/api/growth'
 import { useCoinsEnabled, useMyCoins } from '@/shared/api/rewards'
 import { useMe } from '@/shared/auth/AuthProvider'
+import { formatDate } from '@/shared/lib/utils'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { KnowledgeCoreScene } from '@/shared/three'
 import { Avatar, Card } from '@/shared/ui/primitives'
@@ -56,6 +60,65 @@ function ScheduleCard() {
         <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
       </Card>
     </Link>
+  )
+}
+
+/** Shortcut to the student's own progress report. */
+function ProgressCard() {
+  const { t } = useTranslation()
+  return (
+    <Link
+      to="/cabinet/progress"
+      className="block rounded-2xl focus-visible:ring-4 focus-visible:ring-primary/30 focus-visible:outline-none"
+    >
+      <Card className="flex h-full items-center gap-3 p-4 transition-colors hover:border-primary/40">
+        <div className="rounded-xl bg-success/12 p-2.5 text-success">
+          <LineChart className="size-5" aria-hidden />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{t('progress.myTitle')}</p>
+          <p className="text-xs text-muted">{t('progress.cabinetHint')}</p>
+        </div>
+        <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+      </Card>
+    </Link>
+  )
+}
+
+/** Certificates the student has earned; hidden until there is one. */
+function MyCertificates() {
+  const { t } = useTranslation()
+  const certs = useMyCertificates()
+  if (!certs.data?.length) return null
+  return (
+    <section aria-labelledby="certs-title" className="grid gap-3">
+      <h2 id="certs-title" className="font-display text-xl font-semibold">
+        {t('certificates.mine')}
+      </h2>
+      <ul className="grid gap-2">
+        {certs.data.map((c) => (
+          <li key={c.id}>
+            <Link
+              to={`/cabinet/certificates/${c.id}`}
+              className="block rounded-2xl focus-visible:ring-4 focus-visible:ring-primary/30 focus-visible:outline-none"
+            >
+              <Card className="flex items-center gap-3 p-4 transition-colors hover:border-primary/40">
+                <div className="rounded-xl bg-warning/15 p-2.5 text-warning">
+                  <Award className="size-5" aria-hidden />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{c.course_title}</p>
+                  <p className="text-xs text-muted">
+                    {c.group_name} · {formatDate(c.issued_at)}
+                  </p>
+                </div>
+                <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+              </Card>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -129,8 +192,11 @@ export function CabinetPage() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <ScheduleCard />
+        <ProgressCard />
         <CoinsCard />
       </div>
+
+      <MyCertificates />
 
       <section aria-labelledby="groups-title" className="grid gap-3">
         <h2 id="groups-title" className="font-display text-xl font-semibold">

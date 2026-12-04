@@ -21,6 +21,8 @@ from app.modules.attendance.models import AttendanceMark, AttendanceSession
 from app.modules.audit.models import AuditLog, LoginHistory
 from app.modules.auth.models import RefreshToken
 from app.modules.branches.models import Branch
+from app.modules.certificates.models import Certificate
+from app.modules.leads.models import Lead, LeadEvent
 from app.modules.media.models import LessonMaterial, MediaFile
 from app.modules.notifications.models import Notification
 from app.modules.payments.models import Invoice, Payment
@@ -37,12 +39,15 @@ __all__ = [
     "Base",
     "Branch",
     "CenterSetting",
+    "Certificate",
     "CoinTransaction",
     "Course",
     "CourseModule",
     "Group",
     "GroupStudent",
     "Invoice",
+    "Lead",
+    "LeadEvent",
     "Lesson",
     "LessonMaterial",
     "LessonProgress",

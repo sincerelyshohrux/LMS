@@ -1,4 +1,5 @@
 import {
+  Award,
   Bell,
   BookOpen,
   CheckCheck,
@@ -31,6 +32,7 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   'reward.issued': Gift,
   'reward.rejected': Gift,
   'invoice.due': Wallet,
+  'certificate.issued': Award,
 }
 
 /** One line of text for a notification, rendered in the reader's language. */

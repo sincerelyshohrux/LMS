@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.deps import get_current_user, get_principal, get_user_for_password_change
-from app.core.http_security import require_trusted_origin
+from app.core.http_security import ip_rate_limit, require_trusted_origin
 from app.core.permissions import Principal
 from app.modules.auth import service
 from app.modules.auth.schemas import ChangePasswordIn, LoginIn, MeOut, TokenOut
@@ -66,7 +66,14 @@ async def login(
     return _token_out(tokens)
 
 
-@router.post("/refresh", response_model=TokenOut, dependencies=_ORIGIN_CHECK)
+@router.post(
+    "/refresh",
+    response_model=TokenOut,
+    dependencies=[
+        *_ORIGIN_CHECK,
+        Depends(ip_rate_limit("refresh", lambda: get_settings().refresh_rate_per_ip_per_minute)),
+    ],
+)
 async def refresh(
     response: Response,
     refresh_token: str | None = Depends(_refresh_cookie),

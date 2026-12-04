@@ -61,6 +61,10 @@ PERMISSIONS: tuple[PermissionDef, ...] = (
     # Coins and rewards
     PermissionDef("coin.award", "rewards", "O'quvchilarga coin berish"),
     PermissionDef("reward.manage", "rewards", "Sovg'alar va coin tizimini boshqarish", True),
+    # Leads and certificates
+    PermissionDef("lead.view", "leads", "Arizalarni ko'rish"),
+    PermissionDef("lead.manage", "leads", "Arizalarni boshqarish"),
+    PermissionDef("certificate.manage", "certificates", "Sertifikat berish va bekor qilish"),
     # Monitoring
     PermissionDef("audit.view", "monitoring", "Audit jurnalini ko'rish", True),
     PermissionDef("dashboard.view", "monitoring", "Boshqaruv panelini ko'rish"),
@@ -124,6 +128,9 @@ _ADMIN = _TEACHER | frozenset(
         "audit.view",
         "dashboard.view",
         "reward.manage",
+        "lead.view",
+        "lead.manage",
+        "certificate.manage",
     }
 )
 

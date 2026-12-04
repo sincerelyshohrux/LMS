@@ -20,6 +20,9 @@ Phase 13 (coin leaderboard, in-app notifications, Excel reports, weekly timetabl
 teacher/room clash warnings) done.
 Phase 14 (payment reminders and a debtors widget, automatic coins by admin-set rules,
 monthly trend charts on the dashboard) done.
+Phase 15 (student progress reports, leads CRM, course certificates with public
+verification, daily backups, browser error monitoring, Playwright end-to-end tests and a
+security hardening pass) done.
 
 ## How to run (macOS, step by step)
 
@@ -121,6 +124,65 @@ Services: `postgres`, `redis`, `storage` (S3-compatible), `api`, `worker` (cron 
 invoices, cleanup, audit partitions), `transcoder` (lesson videos to HLS with ffmpeg, which
 the backend image includes) and `frontend` (Vite dev server; proxies `/api` to the API).
 
+## Backups and restore
+
+`scripts/backup.sh` writes `backups/<timestamp>/` with a PostgreSQL dump (`db.dump`, custom
+format), an archive of the stored files (`storage.tar.gz`) and `SHA256SUMS`. It checks that the
+dump is readable and deletes backup folders older than 14 days. The stack must be running.
+
+```bash
+scripts/backup.sh
+```
+
+Options: `BACKUP_DIR=/Volumes/External/lms-backups` (keep copies off the machine too) and
+`BACKUP_KEEP_DAYS=30`. Backups contain personal data: the folders are created with `chmod 700`
+and `backups/` is git-ignored.
+
+Run it every night at 03:00 with cron (`crontab -e`, one line; use your own path):
+
+```bash
+0 3 * * * cd /Users/<you>/Loyihalar/LMS && PATH=/usr/local/bin:/opt/homebrew/bin:$PATH scripts/backup.sh >> backups/backup.log 2>&1
+```
+
+Restore (asks you to type `restore`; stops the app, replaces the database and, unless
+`--db-only`, the stored files, then starts everything again):
+
+```bash
+scripts/restore.sh backups/20261204-030000
+```
+
+If the code is newer than the backup, apply migrations afterwards:
+`docker compose exec api alembic upgrade head`. Test a restore now and then: a backup you have
+never restored is only a hope.
+
+## End-to-end tests (Playwright)
+
+They drive the real app in Google Chrome (already installed on the Mac, nothing to download)
+against the running stack with the demo data (`python -m app.cli seed`):
+
+```bash
+cd frontend
+npm run e2e
+```
+
+Covered: wrong password, pages without a session, no token in browser storage, an
+administrator adding a lead and moving it along, the main staff pages loading without
+errors, a teacher not seeing leads, the student cabinet and progress report (desktop and
+phone size), a student blocked from staff pages, and the public certificate check. The lead
+test leaves an "E2E Sinov" lead marked as lost. `E2E_BASE_URL`, `E2E_PASSWORD` and
+`E2E_CHANNEL=chromium` (after `npx playwright install chromium`) change the defaults.
+
+## Error monitoring
+
+No outside service is needed. Unhandled server errors and browser crashes (caught by the
+route error screen and global `error` / `unhandledrejection` handlers) are written to the
+JSON log and kept in Redis (last 300). Owners and anyone with `audit.view` see them on
+Activity → Errors. A browser report holds the error text, a short stack and the page path
+only (query strings and fragments are cut off on both sides; no form data or tokens).
+`POST /client-errors` works without a session (a crash can happen on the login page) but only
+from the app's own origin, rate-limited per IP and with size limits. `GET /health` checks the
+database and Redis and suits an uptime monitor.
+
 ## Frontend without Docker
 
 ```bash
@@ -203,6 +265,9 @@ RustFS (S3 storage).
 | `AUDIT_PARTITIONS_AHEAD` | `3` | future months of audit/login partitions kept ready |
 | `AUDIT_RETENTION_MONTHS` | `24` | audit log months kept besides the current one (`0` = forever) |
 | `LOGIN_HISTORY_RETENTION_MONTHS` | `12` | login history months kept (`0` = forever) |
+| `MAX_REQUEST_BODY_BYTES` | 2 MiB | larger API request bodies get `413 PAYLOAD_TOO_LARGE` (files go straight to storage) |
+| `PUBLIC_RATE_PER_IP_PER_MINUTE` | `30` | certificate check and browser error reports |
+| `REFRESH_RATE_PER_IP_PER_MINUTE` | `60` | `POST /auth/refresh` |
 | `NOTIFICATION_RETENTION_DAYS` | `90` | In-app notifications older than this are deleted nightly (03:30 UTC) |
 
 ## Architecture notes
@@ -226,6 +291,10 @@ backend/app/
     payments/   monthly invoices, payments, discounts, cancellation and voiding
     quizzes/    quizzes, questions, timed attempts, auto-grading and results
     audit/      audit_logs and login_history (read-only API)
+    progress/   per-student progress report (attendance, homework, quizzes, coins by month)
+    leads/      leads CRM: statuses, notes and history, conversion to a student account
+    certificates/ completion rules, issuing and revoking, public verification by code
+    monitoring/ server and browser error log (Redis), browser error intake
   cli.py      create-owner, sync-permissions, seed, generate-password, init-storage
   worker.py   ARQ worker (daily purge of expired refresh tokens, hourly purge of stale uploads,
               daily monthly-invoice run, video sweeper every 10 min) and the separate
@@ -425,3 +494,34 @@ Key decisions:
   money received (by payment date, Tashkent month) and invoiced (by billed month) - only for
   viewers with `payment.view` - attendance percent and coins earned per month. The charts are
   hand-written SVG (no chart library) with a hover tooltip and a table view.
+- **Student progress.** `GET /students/{id}/progress?months=6` (`student.view`, only the
+  groups in the viewer's scope) and `GET /me/progress`: per group attendance, homework (latest
+  version, graded score / max), quizzes (best finished attempt of published quizzes that
+  closed or were taken) and coins earned, plus a month-by-month line. Months follow Tashkent
+  time. The page prints as a monthly report (print styles show only the report).
+- **Leads.** `leads` (branch, phone, wanted course, source, assignee, trial group/date) move
+  `new → contacted → trial → enrolled`, or `lost` with a reason; `lead_events` keeps the
+  history (created, status changes, notes). Staff see the leads of the branches in their data
+  scope (`lead.view`, `lead.manage`; teachers have neither). A second open lead with the same
+  phone in the branch is refused. Converting needs `student.create` (and
+  `group.manage_members` to add to a group): it creates the student account (the generated
+  password is shown once), links it to the lead and tries to add it to the group; a failed
+  group join is reported without undoing the account. Migration 0013 grants the new
+  permissions to roles that have `student.create`.
+- **Certificates.** Rules in `center_settings` (`certificate_rules`: minimum attendance and
+  minimum score, where score = mean of the homework and quiz averages). On a group's
+  Certificates tab staff with `certificate.manage` issue them to eligible members, or to anyone
+  with "issue anyway" (marked as manual), and revoke with a reason; one live certificate per
+  student and group. The certificate keeps a copy of the names and results and gets a random
+  code (`IM-XXXX-XXXX`, about 40 bits). `GET /certificates/verify/{code}` is public and
+  rate-limited and returns only validity, the names on the certificate and the date; the page
+  `/verify/<code>` shows it without login. Students find theirs in the cabinet and get a
+  notification. Migration 0013 grants `certificate.manage` to roles that have `group.manage`.
+- **Security hardening (phase 15).** Request bodies are capped (`413`); `/auth/refresh` and
+  the public endpoints are rate-limited per IP; production start-up refuses default or weak
+  settings (JWT secret, database password, storage keys, insecure cookie, non-HTTPS CORS
+  origins). A test walks every route and checks it needs a token except the intended public
+  ones. Reviewed and unchanged: argon2id hashing, login lockout, refresh rotation with reuse
+  detection, origin checks, security headers, no tokens in browser storage, sanitized
+  Markdown, safe file names, no formulas in Excel cells, and `npm audit` / `pip-audit` with no
+  known vulnerabilities.
