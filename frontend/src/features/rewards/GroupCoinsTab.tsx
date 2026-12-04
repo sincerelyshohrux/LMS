@@ -1,11 +1,11 @@
 import { Coins, Crown, Plus, Undo2 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useAwardCoins, useGroupCoins, useRevokeCoins } from '@/shared/api/rewards'
 import type { CoinReason, CoinTx, Group, MemberCoins } from '@/shared/api/types'
-import { useAuth, useMe } from '@/shared/auth/AuthProvider'
+import { useAuth, useMe } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
 import { cn, formatDateTime } from '@/shared/lib/utils'
@@ -14,6 +14,7 @@ import { ConfirmDialog, Dialog } from '@/shared/ui/dialog'
 import { Avatar, Badge, Card, Field, Input, Select } from '@/shared/ui/primitives'
 
 import { CoinAmount } from './ui'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 const REASONS: CoinReason[] = ['homework', 'attendance', 'activity', 'other']
 const QUICK = [1, 2, 5, 10]
@@ -160,12 +161,12 @@ function AwardDialog({
   const [reason, setReason] = useState<CoinReason>('activity')
   const [note, setNote] = useState('')
 
-  useEffect(() => {
+  useSyncOnChange([member], () => {
     if (!member) return
     setAmount('1')
     setReason('activity')
     setNote('')
-  }, [member])
+  })
 
   const value = Number(amount)
   const valid = Number.isInteger(value) && value >= 1 && value <= 100

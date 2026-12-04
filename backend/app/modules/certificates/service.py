@@ -45,7 +45,7 @@ from app.modules.media.models import MediaFile, MediaPurpose, MediaStatus
 from app.modules.media.storage import get_storage
 from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import notify
-from app.modules.progress.service import progress_for
+from app.modules.progress.service import group_results
 from app.modules.rewards.models import CenterSetting
 from app.modules.users.models import User
 
@@ -215,17 +215,11 @@ async def _outs(session: AsyncSession, certs: Sequence[Certificate]) -> list[Cer
 async def _results(
     session: AsyncSession, group: Group, students: Sequence[User]
 ) -> dict[uuid.UUID, tuple[float | None, float | None]]:
-    out: dict[uuid.UUID, tuple[float | None, float | None]] = {}
-    for student in students:
-        progress = await progress_for(session, student, group.id)
-        if progress is None:
-            out[student.id] = (None, None)
-            continue
-        out[student.id] = (
-            progress.attendance.percent,
-            _score(progress.homework.average_percent, progress.quizzes.average_percent),
-        )
-    return out
+    results = await group_results(session, group.id, [s.id for s in students])
+    return {
+        sid: (r.attendance_percent, _score(r.homework_percent, r.quiz_percent))
+        for sid, r in results.items()
+    }
 
 
 async def group_certificates(

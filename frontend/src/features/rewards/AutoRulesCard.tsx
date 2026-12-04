@@ -1,5 +1,5 @@
 import { CalendarCheck, ClipboardCheck, ListChecks, Sparkles, type LucideIcon } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -8,6 +8,7 @@ import type { AutoCoinRules } from '@/shared/api/types'
 import { errorMessage } from '@/shared/i18n'
 import { Button } from '@/shared/ui/button'
 import { Card, Input, Skeleton } from '@/shared/ui/primitives'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 type Key = keyof AutoCoinRules
 type Draft = Record<Key, string>
@@ -49,9 +50,9 @@ export function AutoRulesCard() {
   const save = useSetAutoRules()
   const [draft, setDraft] = useState<Draft | null>(null)
 
-  useEffect(() => {
+  useSyncOnChange([rules.data], () => {
     if (rules.data) setDraft(toDraft(rules.data))
-  }, [rules.data])
+  })
 
   const parsed = draft ? parse(draft) : null
   const dirty = Boolean(rules.data && parsed && JSON.stringify(parsed) !== JSON.stringify(rules.data))

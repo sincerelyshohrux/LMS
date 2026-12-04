@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { useGradeSubmission, useReturnSubmission, useStudentHistory } from '@/shared/api/assignments'
 import type { Assignment, PersonBrief, Submission } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
 import { formatDateTime } from '@/shared/lib/utils'

@@ -2,14 +2,14 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, KeyRound } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { ApiError } from '@/shared/api/client'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { FullScreenLoader } from '@/shared/auth/guards'
 import { errorMessage } from '@/shared/i18n'
 import { Button } from '@/shared/ui/button'
@@ -46,6 +46,7 @@ export function ChangePasswordPage() {
     defaultValues: { current: '', next: '', confirm: '' },
     shouldFocusError: true,
   })
+  const nextPassword = useWatch({ control: form.control, name: 'next' })
 
   if (status === 'loading') return <FullScreenLoader />
   if (status === 'anonymous') return <Navigate to="/login" replace />
@@ -96,7 +97,10 @@ export function ChangePasswordPage() {
         <h1 className="font-display text-2xl font-semibold">{t('auth.changeTitle')}</h1>
         <p className="mt-1 text-sm text-muted">{forced ? t('auth.changeForcedSubtitle') : t('auth.changeSubtitle')}</p>
         {serverError && (
-          <p role="alert" className="mt-4 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+          <p
+            role="alert"
+            className="mt-4 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger"
+          >
             {serverError}
           </p>
         )}
@@ -111,9 +115,14 @@ export function ChangePasswordPage() {
             />
           </Field>
           <Field label={t('auth.newPassword')} htmlFor="next" error={msg(errors.next?.message)}>
-            <PasswordInput id="next" autoComplete="new-password" aria-invalid={Boolean(errors.next)} {...form.register('next')} />
+            <PasswordInput
+              id="next"
+              autoComplete="new-password"
+              aria-invalid={Boolean(errors.next)}
+              {...form.register('next')}
+            />
           </Field>
-          <PasswordStrength value={form.watch('next')} />
+          <PasswordStrength value={nextPassword} />
           <Field label={t('auth.confirmPassword')} htmlFor="confirm" error={msg(errors.confirm?.message)}>
             <PasswordInput
               id="confirm"

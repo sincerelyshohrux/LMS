@@ -22,19 +22,20 @@ import {
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { useEffect, useState, type ComponentType } from 'react'
+import { useState, type ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { NotificationBell } from '@/features/notifications/NotificationBell'
-import { useAuth, useMe } from '@/shared/auth/AuthProvider'
+import { useAuth, useMe } from '@/shared/auth/context'
 import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Menu, MenuItem, MenuSeparator } from '@/shared/ui/menu'
 import { Avatar, Badge } from '@/shared/ui/primitives'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 interface NavItem {
   to: string
@@ -159,7 +160,7 @@ function MobileDrawer() {
   const [open, setOpen] = useState(false)
   const location = useLocation()
   // Close after navigation; Radix returns focus to the trigger.
-  useEffect(() => setOpen(false), [location.pathname])
+  useSyncOnChange([location.pathname], () => setOpen(false))
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>

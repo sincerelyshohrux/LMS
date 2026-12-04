@@ -28,7 +28,7 @@ import {
 import { usePeople } from '@/shared/api/queries'
 import { useCoinsEnabled } from '@/shared/api/rewards'
 import type { Group, GroupLesson, Member } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { AnimatedPage } from '@/shared/components/motion'
 import { useDebounce } from '@/shared/hooks/useDebounce'

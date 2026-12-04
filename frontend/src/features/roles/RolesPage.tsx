@@ -17,7 +17,7 @@ import {
   type RoleInput,
 } from '@/shared/api/queries'
 import type { DataScope, Role } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { AnimatedPage } from '@/shared/components/motion'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -26,6 +26,7 @@ import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog, Dialog } from '@/shared/ui/dialog'
 import { Badge, Card, Field, Input, Select } from '@/shared/ui/primitives'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 type StaffScope = RoleInput['data_scope']
 const SCOPE_RANK: Record<DataScope, number> = { self: 0, own_groups: 1, branch: 2, all: 3 }
@@ -38,7 +39,17 @@ const schema = z.object({
 })
 type FormValues = z.infer<typeof schema>
 
-function RoleFormDialog({ open, role, onClose, onSaved }: { open: boolean; role: Role | null; onClose: () => void; onSaved: (r: Role) => void }) {
+function RoleFormDialog({
+  open,
+  role,
+  onClose,
+  onSaved,
+}: {
+  open: boolean
+  role: Role | null
+  onClose: () => void
+  onSaved: (r: Role) => void
+}) {
   const { t } = useTranslation()
   const { me } = useAuth()
   const create = useCreateRole()
@@ -46,14 +57,22 @@ function RoleFormDialog({ open, role, onClose, onSaved }: { open: boolean; role:
   // Backend rule: no scope wider than your own.
   const myRank = me?.is_owner ? 3 : SCOPE_RANK[me?.data_scope ?? 'self']
   const scopes = STAFF_SCOPES.filter((s) => SCOPE_RANK[s] <= myRank)
-  const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { name: '', description: '', data_scope: 'branch' } })
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: '', description: '', data_scope: 'branch' },
+  })
 
   useEffect(() => {
     if (!open) return
     form.reset({
       name: role?.name ?? '',
       description: role?.description ?? '',
-      data_scope: role && role.data_scope !== 'self' ? role.data_scope : (scopes.includes('branch') ? 'branch' : (scopes[0] ?? 'own_groups')),
+      data_scope:
+        role && role.data_scope !== 'self'
+          ? role.data_scope
+          : scopes.includes('branch')
+            ? 'branch'
+            : (scopes[0] ?? 'own_groups'),
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, role])
@@ -130,12 +149,12 @@ export function RolesPage() {
   const selected: Role | undefined = list.find((r) => r.id === selectedId) ?? list[0]
   const editable = Boolean(selected && !selected.is_system && canManage)
 
-  useEffect(() => {
+  useSyncOnChange([selected, registry.data], () => {
     if (selected && registry.data) {
       const set = new Set(selected.permissions)
       setState(Object.fromEntries(registry.data.map((p) => [p.code, set.has(p.code)])))
     }
-  }, [selected, registry.data])
+  })
 
   const dirty = selected ? Object.entries(state).some(([c, on]) => on !== selected.permissions.includes(c)) : false
 
@@ -151,7 +170,11 @@ export function RolesPage() {
     try {
       await update.mutateAsync({
         id: selected.id,
-        input: { permissions: Object.entries(state).filter(([, on]) => on).map(([c]) => c) },
+        input: {
+          permissions: Object.entries(state)
+            .filter(([, on]) => on)
+            .map(([c]) => c),
+        },
       })
       toast.success(t('roles.saved'))
     } catch (error) {
@@ -228,7 +251,9 @@ export function RolesPage() {
                           {r.is_system && <Lock className="size-3.5" aria-label={t('roles.system')} />}
                           {r.name}
                         </span>
-                        <span className="tabular text-xs">{t('roles.permissionsCount', { count: r.permissions.length })}</span>
+                        <span className="tabular text-xs">
+                          {t('roles.permissionsCount', { count: r.permissions.length })}
+                        </span>
                       </span>
                       <span className="relative mt-0.5 block text-xs">{t(`roles.scopes.${r.data_scope}`)}</span>
                     </button>
@@ -281,7 +306,8 @@ export function RolesPage() {
               </div>
               {!editable && (
                 <p className="mb-4 flex items-center gap-2 rounded-xl border border-border bg-surface-2/50 px-3 py-2 text-sm text-muted">
-                  <Lock className="size-4 shrink-0" /> {selected.is_system ? t('roles.systemLocked') : t('roles.readOnly')}
+                  <Lock className="size-4 shrink-0" />{' '}
+                  {selected.is_system ? t('roles.systemLocked') : t('roles.readOnly')}
                 </p>
               )}
               <DataState query={registry} isEmpty={false} skeleton={<RowsSkeleton rows={8} className="h-14" />}>
@@ -301,7 +327,12 @@ export function RolesPage() {
         </div>
       </DataState>
 
-      <RoleFormDialog open={formOpen} role={editing} onClose={() => setFormOpen(false)} onSaved={(r) => setSelectedId(r.id)} />
+      <RoleFormDialog
+        open={formOpen}
+        role={editing}
+        onClose={() => setFormOpen(false)}
+        onSaved={(r) => setSelectedId(r.id)}
+      />
       <ConfirmDialog
         open={toDelete !== null}
         onOpenChange={(o) => !o && setToDelete(null)}

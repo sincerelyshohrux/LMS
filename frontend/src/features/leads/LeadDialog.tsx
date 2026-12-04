@@ -1,5 +1,5 @@
 import { ArrowRightLeft, MessageSquarePlus, Phone, UserPlus } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -8,7 +8,7 @@ import { GeneratedPasswordDialog } from '@/features/people/GeneratedPasswordDial
 import { useGroups } from '@/shared/api/academics'
 import { useAddLeadNote, useConvertLead, useLead, useSetLeadStatus } from '@/shared/api/growth'
 import type { LeadDetail, LeadStatus } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
 import { formatDate, formatDateTime } from '@/shared/lib/utils'
@@ -18,6 +18,7 @@ import { Field, Input, Select, Skeleton, Textarea } from '@/shared/ui/primitives
 import { PromptDialog } from '@/shared/ui/prompt-dialog'
 
 import { LeadStatusBadge } from './ui'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 const MOVES: Exclude<LeadStatus, 'enrolled'>[] = ['new', 'contacted', 'trial', 'lost']
 
@@ -231,12 +232,12 @@ function ConvertDialog({
   const [groupId, setGroupId] = useState('')
   const [shown, setShown] = useState<{ name: string; password: string } | null>(null)
 
-  useEffect(() => {
+  useSyncOnChange([open, lead.trial_group?.id], () => {
     if (open) {
       setUsername('')
       setGroupId(lead.trial_group?.id ?? '')
     }
-  }, [open, lead.trial_group?.id])
+  })
 
   function submit(e: FormEvent) {
     e.preventDefault()

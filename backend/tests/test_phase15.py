@@ -159,6 +159,14 @@ async def test_certificates(
     assert cands[str(s.student_id)]["eligible"] is True
     assert cands[str(s.student_id)]["score_percent"] == 90.0
     assert cands[str(weak.id)]["eligible"] is False
+    # The batched eligibility numbers match the student's own progress report.
+    report = await client.get(
+        f"{API}/students/{s.student_id}/progress", headers=bearer(actors.teacher)
+    )
+    group = report.json()["groups"][0]
+    assert cands[str(s.student_id)]["attendance_percent"] == group["attendance"]["percent"]
+    assert cands[str(s.student_id)]["score_percent"] == group["homework"]["average_percent"]
+    assert cands[str(weak.id)]["attendance_percent"] == 0.0
 
     ids = [str(s.student_id), str(weak.id)]
     r = await client.post(url, headers=bearer(actors.admin), json={"student_ids": ids})

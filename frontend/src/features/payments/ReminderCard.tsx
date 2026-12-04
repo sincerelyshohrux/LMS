@@ -1,15 +1,16 @@
 import { BellRing, Send } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useReminderSettings, useRemindDebtors, useSetReminderSettings } from '@/shared/api/payments'
 import type { ReminderSettings } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { errorMessage } from '@/shared/i18n'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/dialog'
 import { Card, Input, Label, Switch } from '@/shared/ui/primitives'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 function valid(s: { day: string; repeat: string }): boolean {
   const day = Number(s.day)
@@ -29,9 +30,9 @@ export function ReminderCard({ branchId }: { branchId?: string }) {
   const [confirm, setConfirm] = useState(false)
   const current = settings.data
 
-  useEffect(() => {
+  useSyncOnChange([current], () => {
     if (current) setDraft({ day: String(current.day), repeat: String(current.repeat_days) })
-  }, [current])
+  })
 
   function store(next: ReminderSettings) {
     save.mutate(next, {

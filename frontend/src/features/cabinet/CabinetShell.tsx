@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { NotificationBell } from '@/features/notifications/NotificationBell'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { AnimatedPage } from '@/shared/components/motion'
 import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'

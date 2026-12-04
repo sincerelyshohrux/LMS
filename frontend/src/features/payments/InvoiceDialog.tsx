@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { useAddPayment, useCancelInvoice, useInvoice, useUpdateInvoice, useVoidPayment } from '@/shared/api/payments'
 import type { InvoiceDetail, PaymentMethod, PaymentRow } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
 import { cn, formatDateTime, formatMoney } from '@/shared/lib/utils'

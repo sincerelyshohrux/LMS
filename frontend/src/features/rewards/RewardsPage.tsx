@@ -41,6 +41,7 @@ import {
 import { AutoRulesCard } from './AutoRulesCard'
 import { LeaderboardPanel } from './Leaderboard'
 import { CoinAmount, RedemptionStatusBadge, RewardImage } from './ui'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 const STATUSES: RedemptionStatus[] = ['pending', 'issued', 'rejected', 'cancelled']
 
@@ -181,7 +182,7 @@ function RewardFormDialog({ open, reward, onClose }: { open: boolean; reward: Re
   const [imageId, setImageId] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
 
-  useEffect(() => {
+  useSyncOnChange([open, reward], () => {
     if (!open) return
     setTitle(reward?.title ?? '')
     setDescription(reward?.description ?? '')
@@ -190,7 +191,7 @@ function RewardFormDialog({ open, reward, onClose }: { open: boolean; reward: Re
     setActive(reward?.is_active ?? true)
     setImageId(reward?.image_id ?? null)
     setPreview(reward?.image_url ?? null)
-  }, [open, reward])
+  })
 
   // Local previews are blob: URLs; free them when replaced.
   useEffect(

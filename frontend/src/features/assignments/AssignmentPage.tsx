@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 
 import { MaterialList } from '@/features/media/MaterialList'
 import { useAssignment, useAssignmentSubmissions, useDeleteAssignment } from '@/shared/api/assignments'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { Markdown } from '@/shared/components/Markdown'
 import { AnimatedPage } from '@/shared/components/motion'

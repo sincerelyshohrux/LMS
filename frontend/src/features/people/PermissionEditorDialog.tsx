@@ -1,11 +1,11 @@
 import { RotateCcw } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { usePermissionRegistry, useSaveStaffPermissions, useStaffPermissions } from '@/shared/api/queries'
 import type { Override, User } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
 import { Button } from '@/shared/ui/button'
@@ -13,6 +13,7 @@ import { Dialog } from '@/shared/ui/dialog'
 import { Badge } from '@/shared/ui/primitives'
 
 import { PermissionLegend, PermissionToggles, type ToggleState } from './PermissionToggles'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 export function PermissionEditorDialog({ user, onClose }: { user: User | null; onClose: () => void }) {
   const { t } = useTranslation()
@@ -35,12 +36,12 @@ export function PermissionEditorDialog({ user, onClose }: { user: User | null; o
 
   const base = useMemo(() => new Set(current.data?.role_permissions ?? []), [current.data])
 
-  useEffect(() => {
+  useSyncOnChange([current.data, registry.data], () => {
     if (current.data && registry.data) {
       const effective = new Set(current.data.effective)
       setState(Object.fromEntries(registry.data.map((p) => [p.code, effective.has(p.code)])))
     }
-  }, [current.data, registry.data])
+  })
 
   const overrides: Override[] = useMemo(
     () =>

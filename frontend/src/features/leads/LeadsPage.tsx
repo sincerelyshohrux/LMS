@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useLeadBoard, useLeads } from '@/shared/api/growth'
 import type { LeadStatus } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState } from '@/shared/components/DataState'
 import { AnimatedPage } from '@/shared/components/motion'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -16,7 +16,8 @@ import { Card, Input, Label, Switch, Table, Td, Th } from '@/shared/ui/primitive
 
 import { LeadDialog } from './LeadDialog'
 import { LeadFormDialog } from './LeadFormDialog'
-import { LeadStatusBadge, STATUSES } from './ui'
+import { STATUSES } from './constants'
+import { LeadStatusBadge } from './ui'
 
 /** Enquiries from people who may become students, from first contact to enrolment. */
 export function LeadsPage() {

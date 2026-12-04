@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -57,6 +57,7 @@ export function QuizFormDialog({
   const create = useCreateQuiz(groupId)
   const update = useUpdateQuiz(quiz?.id ?? '')
   const form = useForm<FormValues>({ resolver: zodResolver(schema), shouldFocusError: true })
+  const shuffle = useWatch({ control: form.control, name: 'shuffle_questions' })
 
   useEffect(() => {
     if (!open) return
@@ -202,7 +203,7 @@ export function QuizFormDialog({
         <div className="flex items-center gap-3 sm:col-span-2">
           <Switch
             id="qz-shuffle"
-            checked={form.watch('shuffle_questions')}
+            checked={shuffle}
             onCheckedChange={(v) => form.setValue('shuffle_questions', v, { shouldDirty: true })}
           />
           <Label htmlFor="qz-shuffle" className="cursor-pointer text-sm">

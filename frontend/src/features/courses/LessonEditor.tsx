@@ -11,6 +11,7 @@ import { formatRelative } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/dialog'
 import { Field, Input, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '@/shared/ui/primitives'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 /**
  * Edits one lesson's title and Markdown content. Reports unsaved changes to the parent so
@@ -40,12 +41,12 @@ export function LessonEditor({
   const [content, setContent] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  useEffect(() => {
+  useSyncOnChange([lesson.data], () => {
     if (lesson.data) {
       setTitle(lesson.data.title)
       setContent(lesson.data.content)
     }
-  }, [lesson.data])
+  })
 
   const dirty = Boolean(lesson.data && (title !== lesson.data.title || content !== lesson.data.content))
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange])

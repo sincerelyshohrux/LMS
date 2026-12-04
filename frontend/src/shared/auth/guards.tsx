@@ -5,7 +5,7 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { EmptyState } from '@/shared/ui/primitives'
 
-import { useAuth } from './AuthProvider'
+import { useAuth } from './context'
 
 export function FullScreenLoader() {
   return (

@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { useActiveCourses, useGroups } from '@/shared/api/academics'
 import type { GroupStatus } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState } from '@/shared/components/DataState'
 import { AnimatedPage } from '@/shared/components/motion'
 import { PageHeader } from '@/shared/components/PageHeader'

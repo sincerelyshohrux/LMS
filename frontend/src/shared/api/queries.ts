@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 
 import { api } from './client'
 import type {
@@ -107,19 +107,20 @@ function useSensitiveAction<TVars, TResult>(fn: (vars: TVars) => Promise<TResult
       mounted.current = false
     }
   }, [])
+  // A string stands for the key, so a new array with the same parts keeps the callback stable.
+  const invalidateKey = JSON.stringify(invalidate)
   const mutateAsync = useCallback(
     async (vars: TVars): Promise<TResult> => {
       setPending(true)
       try {
         const result = await fn(vars)
-        void qc.invalidateQueries({ queryKey: invalidate })
+        void qc.invalidateQueries({ queryKey: JSON.parse(invalidateKey) as QueryKey })
         return result
       } finally {
         if (mounted.current) setPending(false)
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [qc, fn, ...invalidate],
+    [qc, fn, invalidateKey],
   )
   return { mutateAsync, isPending }
 }

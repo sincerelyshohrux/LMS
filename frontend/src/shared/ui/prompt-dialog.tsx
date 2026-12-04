@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from './button'
 import { Dialog } from './dialog'
 import { Field, Input } from './primitives'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 /** Asks for one short text value (rename, new item). */
 export function PromptDialog({
@@ -29,9 +30,9 @@ export function PromptDialog({
 }) {
   const { t } = useTranslation()
   const [value, setValue] = useState(initialValue)
-  useEffect(() => {
+  useSyncOnChange([open, initialValue], () => {
     if (open) setValue(initialValue)
-  }, [open, initialValue])
+  })
   const trimmed = value.trim()
 
   function submit(e: FormEvent) {

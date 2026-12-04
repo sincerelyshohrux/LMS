@@ -16,7 +16,7 @@ import {
   useRewards,
 } from '@/shared/api/rewards'
 import type { CoinTx, LeaderPeriod, Reward } from '@/shared/api/types'
-import { useMe } from '@/shared/auth/AuthProvider'
+import { useMe } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
 import { formatDateTime } from '@/shared/lib/utils'

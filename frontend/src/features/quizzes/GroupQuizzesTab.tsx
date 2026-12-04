@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { useGroupQuizzes } from '@/shared/api/quizzes'
 import type { Group } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { Button } from '@/shared/ui/button'
 import { Badge, Card } from '@/shared/ui/primitives'

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -6,13 +6,14 @@ import { useActiveCourses } from '@/shared/api/academics'
 import { useCreateLead } from '@/shared/api/growth'
 import { useBranches } from '@/shared/api/queries'
 import type { LeadInput, LeadSource } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { errorMessage } from '@/shared/i18n'
 import { Button } from '@/shared/ui/button'
 import { Dialog } from '@/shared/ui/dialog'
 import { Field, Input, Select, Textarea } from '@/shared/ui/primitives'
 
-import { SOURCES } from './ui'
+import { SOURCES } from './constants'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 const EMPTY = { full_name: '', phone: '', branch_id: '', course_id: '', source: 'other' as LeadSource, note: '' }
 
@@ -34,9 +35,9 @@ export function LeadFormDialog({
   const [v, setV] = useState(EMPTY)
   const pickBranch = me?.data_scope === 'all' && can('branch.view')
 
-  useEffect(() => {
+  useSyncOnChange([open, me?.branch_id], () => {
     if (open) setV({ ...EMPTY, branch_id: me?.branch_id ?? '' })
-  }, [open, me?.branch_id])
+  })
 
   const phoneOk = /^(\+?998)?\d{9}$/.test(v.phone.replace(/[\s\-()]/g, ''))
   const ok = v.full_name.trim().length >= 2 && phoneOk && (!pickBranch || v.branch_id !== '')

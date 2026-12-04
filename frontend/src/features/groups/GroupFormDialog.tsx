@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, X } from 'lucide-react'
 import { useEffect } from 'react'
-import { useFieldArray, useForm } from 'react-hook-form'
+import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -12,7 +12,7 @@ import { ApiError } from '@/shared/api/client'
 import { useBranches, usePeople } from '@/shared/api/queries'
 import { useClashCheck, type ClashCheckInput } from '@/shared/api/schedule'
 import type { Group, GroupStatus } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { useDebounce } from '@/shared/hooks/useDebounce'
 import { errorMessage } from '@/shared/i18n'
 import { todayTashkent } from '@/shared/lib/utils'
@@ -120,7 +120,7 @@ export function GroupFormDialog({
     })
   }, [open, group, me, form])
 
-  const branchId = form.watch('branch_id')
+  const branchId = useWatch({ control: form.control, name: 'branch_id' })
   // Teachers must belong to the group's branch (the API enforces it too).
   const staff = usePeople(
     'staff',
@@ -182,16 +182,19 @@ export function GroupFormDialog({
   }
 
   // Warn (never block) about teacher or room clashes with other open groups.
-  const watched = form.watch()
+  const watched = useWatch({ control: form.control })
   const checkInput = useDebounce(
     open && can('group.manage') && watched.teacher_id && watched.start_date
       ? JSON.stringify({
           group_id: group?.id,
           branch_id: canPickBranch ? watched.branch_id || undefined : undefined,
           teacher_id: watched.teacher_id,
-          room: watched.room.trim() || null,
-          schedule: watched.schedule
-            .filter((s) => /^\d{2}:\d{2}$/.test(s.start_time) && /^\d+$/.test(s.duration_minutes))
+          room: (watched.room ?? '').trim() || null,
+          schedule: (watched.schedule ?? [])
+            .filter(
+              (s): s is { weekday: string; start_time: string; duration_minutes: string } =>
+                /^\d{2}:\d{2}$/.test(s.start_time ?? '') && /^\d+$/.test(s.duration_minutes ?? ''),
+            )
             .map((s) => ({
               weekday: Number(s.weekday),
               start_time: s.start_time,

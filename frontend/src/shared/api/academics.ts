@@ -1,7 +1,7 @@
 // Queries and mutations for courses, groups and the student cabinet (Phase 2).
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 
 import { api } from './client'
 import type {

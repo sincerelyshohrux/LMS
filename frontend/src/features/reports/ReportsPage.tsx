@@ -13,7 +13,7 @@ import { toast } from 'sonner'
 
 import { useGroups } from '@/shared/api/academics'
 import { downloadReport, type ReportKind } from '@/shared/api/reports'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { AnimatedPage } from '@/shared/components/motion'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { errorMessage } from '@/shared/i18n'

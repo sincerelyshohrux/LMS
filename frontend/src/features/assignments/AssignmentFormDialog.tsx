@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -17,6 +17,7 @@ import { Dialog } from '@/shared/ui/dialog'
 import { Field, Input, Label, Select, Switch, Textarea } from '@/shared/ui/primitives'
 
 import { fromTashkentInput, toTashkentInput } from './time'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 const schema = z.object({
   title: z.string().trim().min(2, 'errors.VALIDATION_ERROR').max(200, 'errors.VALIDATION_ERROR'),
@@ -62,6 +63,7 @@ export function AssignmentFormDialog({
   const editing = assignment !== null
 
   const form = useForm<FormValues>({ resolver: zodResolver(schema), shouldFocusError: true })
+  const allowLate = useWatch({ control: form.control, name: 'allow_late' })
 
   useEffect(() => {
     if (!open) return
@@ -74,8 +76,10 @@ export function AssignmentFormDialog({
       submission_type: assignment?.submission_type ?? 'file',
       allow_late: assignment?.allow_late ?? false,
     })
-    setAttachments(assignment?.attachments ?? [])
   }, [open, assignment, form])
+  useSyncOnChange([open, assignment], () => {
+    if (open) setAttachments(assignment?.attachments ?? [])
+  })
 
   async function onSubmit(v: FormValues) {
     const input: AssignmentInput = {
@@ -203,7 +207,7 @@ export function AssignmentFormDialog({
         <div className="flex items-center gap-3 sm:col-span-2">
           <Switch
             id="as-late"
-            checked={form.watch('allow_late')}
+            checked={allowLate}
             onCheckedChange={(v) => form.setValue('allow_late', v, { shouldDirty: true })}
           />
           <Label htmlFor="as-late" className="cursor-pointer text-sm">

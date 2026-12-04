@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { z } from 'zod'
 
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { errorMessage } from '@/shared/i18n'
 import { KnowledgeCoreScene } from '@/shared/three'
 import { Button } from '@/shared/ui/button'

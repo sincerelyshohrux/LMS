@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -15,7 +15,7 @@ import {
   type PersonInput,
 } from '@/shared/api/queries'
 import type { User } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { errorMessage } from '@/shared/i18n'
 import { Button } from '@/shared/ui/button'
 import { Dialog } from '@/shared/ui/dialog'
@@ -44,10 +44,14 @@ const schema = z
     password: z.string().max(128),
   })
   .refine((v) => v.phone !== '' || v.username !== '', { path: ['phone'], message: 'staff.identifierRequired' })
-  .refine((v) => v.password_mode === 'auto' || (v.password.length >= 8 && /[A-Za-z]/.test(v.password) && /\d/.test(v.password)), {
-    path: ['password'],
-    message: 'auth.passwordRules',
-  })
+  .refine(
+    (v) =>
+      v.password_mode === 'auto' || (v.password.length >= 8 && /[A-Za-z]/.test(v.password) && /\d/.test(v.password)),
+    {
+      path: ['password'],
+      message: 'auth.passwordRules',
+    },
+  )
 
 type FormValues = z.infer<typeof schema>
 
@@ -125,7 +129,7 @@ export function PersonFormDialog({
     })
   }, [open, person, form])
 
-  const mode = form.watch('password_mode')
+  const mode = useWatch({ control: form.control, name: 'password_mode' })
   const errors = form.formState.errors
   const msg = (m?: string) => (m ? t(m) : undefined)
 
@@ -185,7 +189,13 @@ export function PersonFormDialog({
     }
   }
 
-  const titleKey = isStaff ? (editing ? 'staff.editTitle' : 'staff.add') : editing ? 'students.editTitle' : 'students.add'
+  const titleKey = isStaff
+    ? editing
+      ? 'staff.editTitle'
+      : 'staff.add'
+    : editing
+      ? 'students.editTitle'
+      : 'students.add'
 
   return (
     <Dialog
@@ -205,8 +215,19 @@ export function PersonFormDialog({
       }
     >
       <form id="person-form" noValidate onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('staff.fullName')} htmlFor="full_name" error={msg(errors.full_name?.message)} className="sm:col-span-2">
-          <Input id="full_name" autoFocus autoComplete="off" aria-invalid={Boolean(errors.full_name)} {...form.register('full_name')} />
+        <Field
+          label={t('staff.fullName')}
+          htmlFor="full_name"
+          error={msg(errors.full_name?.message)}
+          className="sm:col-span-2"
+        >
+          <Input
+            id="full_name"
+            autoFocus
+            autoComplete="off"
+            aria-invalid={Boolean(errors.full_name)}
+            {...form.register('full_name')}
+          />
         </Field>
         <Field label={t('staff.phone')} htmlFor="phone" error={msg(errors.phone?.message)}>
           <Input
@@ -219,7 +240,12 @@ export function PersonFormDialog({
           />
         </Field>
         <Field label={t('staff.username')} htmlFor="username" error={msg(errors.username?.message)}>
-          <Input id="username" autoComplete="off" aria-invalid={Boolean(errors.username)} {...form.register('username')} />
+          <Input
+            id="username"
+            autoComplete="off"
+            aria-invalid={Boolean(errors.username)}
+            {...form.register('username')}
+          />
         </Field>
         <Field
           label={
@@ -230,7 +256,13 @@ export function PersonFormDialog({
           htmlFor="email"
           error={msg(errors.email?.message)}
         >
-          <Input id="email" type="email" autoComplete="off" aria-invalid={Boolean(errors.email)} {...form.register('email')} />
+          <Input
+            id="email"
+            type="email"
+            autoComplete="off"
+            aria-invalid={Boolean(errors.email)}
+            {...form.register('email')}
+          />
         </Field>
         {canPickBranch && (
           <Field label={t('staff.branch')} htmlFor="branch_id" error={msg(errors.branch_id?.message)}>
@@ -272,8 +304,18 @@ export function PersonFormDialog({
               </label>
             </div>
             {mode === 'manual' && (
-              <Field label={t('auth.password')} htmlFor="new-password" error={msg(errors.password?.message)} hint={t('auth.passwordRules')}>
-                <PasswordInput id="new-password" autoComplete="new-password" aria-invalid={Boolean(errors.password)} {...form.register('password')} />
+              <Field
+                label={t('auth.password')}
+                htmlFor="new-password"
+                error={msg(errors.password?.message)}
+                hint={t('auth.passwordRules')}
+              >
+                <PasswordInput
+                  id="new-password"
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(errors.password)}
+                  {...form.register('password')}
+                />
               </Field>
             )}
             <p className="text-xs text-muted">{t('staff.mustChange')}</p>

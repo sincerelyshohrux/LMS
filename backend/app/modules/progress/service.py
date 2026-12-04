@@ -12,6 +12,8 @@
 
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import ColumnElement, and_, func, or_, select
@@ -24,6 +26,7 @@ from app.modules.academics.models import Course, Group, GroupStudent
 from app.modules.academics.schedule import TASHKENT
 from app.modules.academics.schemas import PersonBrief
 from app.modules.assignments.models import Assignment, Submission, SubmissionStatus
+from app.modules.assignments.service import is_latest_submission
 from app.modules.attendance.models import AttendanceMark, AttendanceSession
 from app.modules.audit.dashboard import ratio
 from app.modules.progress.schemas import GroupProgress, MonthProgress, ScoreSummary, StudentProgress
@@ -238,9 +241,74 @@ async def _build(
     )
 
 
-async def progress_for(
-    session: AsyncSession, student: User, group_id: uuid.UUID
-) -> GroupProgress | None:
-    """One student's totals in one group (used for certificate eligibility)."""
-    result = await _build(session, student, Group.id == group_id, 1)
-    return result.groups[0] if result.groups else None
+@dataclass(frozen=True)
+class GroupResult:
+    attendance_percent: float | None
+    homework_percent: float | None
+    quiz_percent: float | None
+
+
+async def group_results(
+    session: AsyncSession, group_id: uuid.UUID, student_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, GroupResult]:
+    """Attendance, homework and quiz averages of many students in one group, by the same
+    rules as _build, in a fixed number of queries (used for certificate eligibility)."""
+    ids = list(student_ids)
+    if not ids:
+        return {}
+
+    att: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for sid, status, n in await session.execute(
+        select(AttendanceMark.student_id, AttendanceMark.status, func.count())
+        .join(AttendanceSession, AttendanceSession.id == AttendanceMark.session_id)
+        .where(AttendanceSession.group_id == group_id, AttendanceMark.student_id.in_(ids))
+        .group_by(AttendanceMark.student_id, AttendanceMark.status)
+    ):
+        att[sid][status] = int(n)
+
+    # Homework: the latest version of each assignment, counted when graded.
+    hw: dict[uuid.UUID, list[float]] = defaultdict(list)
+    for sid, score, max_score in await session.execute(
+        select(Submission.student_id, Submission.score, Assignment.max_score)
+        .join(Assignment, Assignment.id == Submission.assignment_id)
+        .where(
+            Assignment.group_id == group_id,
+            Submission.student_id.in_(ids),
+            Submission.status == SubmissionStatus.GRADED,
+            Submission.score.is_not(None),
+            is_latest_submission(),
+        )
+    ):
+        if max_score and score is not None:
+            hw[sid].append(score * 100 / max_score)
+
+    # Quizzes: the best finished attempt of each published quiz.
+    best: dict[tuple[uuid.UUID, uuid.UUID], QuizAttempt] = {}
+    for at in await session.scalars(
+        select(QuizAttempt)
+        .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
+        .where(
+            Quiz.group_id == group_id,
+            Quiz.status == QuizStatus.PUBLISHED,
+            QuizAttempt.student_id.in_(ids),
+            QuizAttempt.submitted_at.is_not(None),
+        )
+    ):
+        key = (at.student_id, at.quiz_id)
+        if key not in best or (at.score or 0) > (best[key].score or 0):
+            best[key] = at
+    qz: dict[uuid.UUID, list[float]] = defaultdict(list)
+    for (sid, _), at in best.items():
+        if at.max_score:
+            qz[sid].append((at.score or 0) * 100 / at.max_score)
+
+    out: dict[uuid.UUID, GroupResult] = {}
+    for sid in ids:
+        counts = att.get(sid, {})
+        attended = counts.get("present", 0) + counts.get("late", 0)
+        out[sid] = GroupResult(
+            attendance_percent=ratio(attended, attended + counts.get("absent", 0)).percent,
+            homework_percent=_avg(hw.get(sid, [])),
+            quiz_percent=_avg(qz.get(sid, [])),
+        )
+    return out

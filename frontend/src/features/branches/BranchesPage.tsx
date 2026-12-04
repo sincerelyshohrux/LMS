@@ -9,8 +9,9 @@ import { z } from 'zod'
 
 import { useBranches, useCreateBranch, useUpdateBranch } from '@/shared/api/queries'
 import type { Branch } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
-import { AnimatedPage, staggerChild, staggerParent, TiltCard } from '@/shared/components/motion'
+import { useAuth } from '@/shared/auth/context'
+import { AnimatedPage, TiltCard } from '@/shared/components/motion'
+import { staggerChild, staggerParent } from '@/shared/components/motion-variants'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { errorMessage } from '@/shared/i18n'
 import { formatDateTime } from '@/shared/lib/utils'
@@ -117,7 +118,9 @@ export function BranchesPage() {
       />
 
       {!canManage && can('branch.manage') && (
-        <p className="mb-4 rounded-xl border border-border bg-surface-2/50 px-3 py-2 text-sm text-muted">{t('branches.manageNote')}</p>
+        <p className="mb-4 rounded-xl border border-border bg-surface-2/50 px-3 py-2 text-sm text-muted">
+          {t('branches.manageNote')}
+        </p>
       )}
       <DataState
         query={branches}

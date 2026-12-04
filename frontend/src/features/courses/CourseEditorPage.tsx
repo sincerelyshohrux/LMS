@@ -27,7 +27,7 @@ import {
   useUpdateModule,
 } from '@/shared/api/academics'
 import type { CourseDetail, CourseModule } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState, RowsSkeleton } from '@/shared/components/DataState'
 import { AnimatedPage } from '@/shared/components/motion'
 import { errorMessage } from '@/shared/i18n'

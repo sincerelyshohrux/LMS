@@ -4,4 +4,4 @@ try {
   if (t === 'light' || (!t && matchMedia('(prefers-color-scheme: light)').matches)) {
     document.documentElement.classList.add('light')
   }
-} catch (e) {}
+} catch {}

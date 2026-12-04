@@ -1,23 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { api, onSessionEvent, refreshSession, setSession } from '@/shared/api/client'
 import type { Me, TokenOut } from '@/shared/api/types'
 
-type Status = 'loading' | 'anonymous' | 'password_change' | 'authenticated'
-
-interface AuthContextValue {
-  status: Status
-  me: Me | null
-  login: (identifier: string, password: string) => Promise<TokenOut['scope']>
-  changePassword: (current: string, next: string) => Promise<void>
-  logout: () => Promise<void>
-  logoutAll: () => Promise<void>
-  can: (permission: string) => boolean
-  sessionEndedNotice: boolean
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null)
+import { AuthContext, type Status } from './context'
 
 async function fetchMe(): Promise<Me> {
   return (await api.get<Me>('/auth/me')).data
@@ -67,21 +54,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [becomeAnonymous],
   )
 
-  const login = useCallback(async (identifier: string, password: string) => {
-    const { data } = await api.post<TokenOut>('/auth/login', { identifier, password })
-    // A different account may sign in on this device: never let scoped data cross sessions.
-    queryClient.clear()
-    setSession(data)
-    setSessionEndedNotice(false)
-    if (data.scope === 'password_change') {
-      setMe(null)
-      setStatus('password_change')
-    } else {
-      setMe(await fetchMe())
-      setStatus('authenticated')
-    }
-    return data.scope
-  }, [queryClient])
+  const login = useCallback(
+    async (identifier: string, password: string) => {
+      const { data } = await api.post<TokenOut>('/auth/login', { identifier, password })
+      // A different account may sign in on this device: never let scoped data cross sessions.
+      queryClient.clear()
+      setSession(data)
+      setSessionEndedNotice(false)
+      if (data.scope === 'password_change') {
+        setMe(null)
+        setStatus('password_change')
+      } else {
+        setMe(await fetchMe())
+        setStatus('authenticated')
+      }
+      return data.scope
+    },
+    [queryClient],
+  )
 
   const changePassword = useCallback(async (current: string, next: string) => {
     const { data } = await api.post<TokenOut>('/auth/change-password', {
@@ -119,17 +109,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [status, me, login, changePassword, logout, logoutAll, can, sessionEndedNotice],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>')
-  return ctx
-}
-
-/** Convenience for components that only render for authenticated users. */
-export function useMe(): Me {
-  const { me } = useAuth()
-  if (!me) throw new Error('useMe called without an authenticated user')
-  return me
 }

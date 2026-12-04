@@ -1,5 +1,5 @@
 import { Award, Ban, ExternalLink, FileBadge, Settings2, Trash2 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -15,7 +15,7 @@ import {
 } from '@/shared/api/growth'
 import { MEDIA_RULES } from '@/shared/api/media'
 import type { CertificateCandidate, CertificateRules } from '@/shared/api/types'
-import { useAuth } from '@/shared/auth/AuthProvider'
+import { useAuth } from '@/shared/auth/context'
 import { DataState } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
 import { formatBytes, formatDate } from '@/shared/lib/utils'
@@ -23,6 +23,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog } from '@/shared/ui/dialog'
 import { Badge, Card, Input, Label, Switch, Table, Td, Th } from '@/shared/ui/primitives'
 import { PromptDialog } from '@/shared/ui/prompt-dialog'
+import { useSyncOnChange } from '@/shared/lib/useSyncOnChange'
 
 const pct = (v: number | null) => (v === null ? '—' : `${v}%`)
 
@@ -41,7 +42,7 @@ export function GroupCertificatesTab({ groupId }: { groupId: string }) {
   const rows = data.data?.candidates ?? []
   const open = rows.filter((c) => !c.certificate)
 
-  useEffect(() => setSelected(new Set()), [groupId])
+  useSyncOnChange([groupId], () => setSelected(new Set()))
 
   function toggle(id: string) {
     setSelected((s) => {
@@ -255,9 +256,9 @@ function RulesDialog({
   const { t } = useTranslation()
   const save = useSetCertificateRules()
   const [draft, setDraft] = useState({ a: String(rules.min_attendance), s: String(rules.min_score) })
-  useEffect(() => {
+  useSyncOnChange([open, rules], () => {
     if (open) setDraft({ a: String(rules.min_attendance), s: String(rules.min_score) })
-  }, [open, rules])
+  })
   const valid = (v: string) => v.trim() !== '' && Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100
   const ok = valid(draft.a) && valid(draft.s)
 
