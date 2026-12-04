@@ -35,6 +35,8 @@ class Certificate(UUIDPkMixin, Base):
     student_name: Mapped[str] = mapped_column(String(200))
     course_title: Mapped[str] = mapped_column(String(200))
     group_name: Mapped[str] = mapped_column(String(120))
+    # The group's teacher when issued (older certificates have none).
+    teacher_name: Mapped[str | None] = mapped_column(String(200))
     attendance_percent: Mapped[float | None] = mapped_column(Float)
     score_percent: Mapped[float | None] = mapped_column(Float)
     # True when issued although the rules were not met.

@@ -10,8 +10,10 @@ from app.core.http_security import ip_rate_limit
 from app.core.permissions import Principal, require_permission
 from app.modules.certificates import service
 from app.modules.certificates.schemas import (
+    CertificateDocument,
     CertificateOut,
     CertificateRules,
+    DocumentIn,
     GroupCertificates,
     IssueIn,
     IssueOut,
@@ -37,6 +39,24 @@ async def put_rules(
     session: AsyncSession = Depends(get_session),
 ) -> CertificateRules:
     return await service.set_rules(session, principal, data)
+
+
+@certificates_router.get("/certificates/document", response_model=CertificateDocument)
+async def get_document(
+    _: Principal = Depends(require_permission("certificate.manage")),
+    session: AsyncSession = Depends(get_session),
+) -> CertificateDocument:
+    """The centre's licence picture printed next to the QR code on every certificate."""
+    return await service.get_document(session)
+
+
+@certificates_router.put("/certificates/document", response_model=CertificateDocument)
+async def put_document(
+    data: DocumentIn,
+    principal: Principal = Depends(require_permission("certificate.manage")),
+    session: AsyncSession = Depends(get_session),
+) -> CertificateDocument:
+    return await service.set_document(session, principal, data)
 
 
 @certificates_router.get(

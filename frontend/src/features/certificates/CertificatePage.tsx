@@ -9,7 +9,7 @@ import { AnimatedPage } from '@/shared/components/motion'
 import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/primitives'
 
-import { CertificateView } from './CertificateView'
+import { CertificateDesign } from './CertificateDesign'
 
 function Body({ mine }: { mine: boolean }) {
   const { t } = useTranslation()
@@ -36,7 +36,9 @@ function Body({ mine }: { mine: boolean }) {
       >
         {cert.data && (
           <div className="print-area">
-            <CertificateView cert={cert.data} />
+            {/* A certificate prints on one A4 landscape sheet without margins. */}
+            <style>{'@media print { @page { size: A4 landscape; margin: 0 } }'}</style>
+            <CertificateDesign cert={{ ...cert.data, revoked: cert.data.revoked_at !== null }} />
           </div>
         )}
       </DataState>

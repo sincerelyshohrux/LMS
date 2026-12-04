@@ -7,6 +7,8 @@
 - Certificates are issued for planned/active/finished groups the caller may access.
 - The public check by code reveals only the names on the certificate and its dates; it is
   rate-limited per IP.
+- The centre may upload its own licence/accreditation picture ("certificate_document");
+  it is printed next to the QR code on every certificate.
 """
 
 import secrets
@@ -19,7 +21,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import diff, record_audit
-from app.core.errors import Conflict, NotFound
+from app.core.config import get_settings
+from app.core.errors import BadRequest, Conflict, NotFound
 from app.core.permissions import Principal
 from app.core.scope import can_access_group
 from app.modules.academics.groups import assert_student, get_group
@@ -28,14 +31,18 @@ from app.modules.academics.schemas import PersonBrief
 from app.modules.certificates.models import Certificate
 from app.modules.certificates.schemas import (
     Candidate,
+    CertificateDocument,
     CertificateOut,
     CertificateRules,
+    DocumentIn,
     GroupCertificates,
     IssueIn,
     IssueOut,
     RevokeIn,
     VerifyOut,
 )
+from app.modules.media.models import MediaFile, MediaPurpose, MediaStatus
+from app.modules.media.storage import get_storage
 from app.modules.notifications.models import NotificationKind
 from app.modules.notifications.service import notify
 from app.modules.progress.service import progress_for
@@ -43,6 +50,7 @@ from app.modules.rewards.models import CenterSetting
 from app.modules.users.models import User
 
 RULES_KEY = "certificate_rules"
+DOCUMENT_KEY = "certificate_document"
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I
 ISSUABLE = (GroupStatus.PLANNED, GroupStatus.ACTIVE, GroupStatus.FINISHED)
 
@@ -94,6 +102,66 @@ async def set_rules(
     return data
 
 
+async def _document_media(session: AsyncSession) -> MediaFile | None:
+    setting = await session.get(CenterSetting, DOCUMENT_KEY)
+    raw = setting.value.get("image_id") if setting and isinstance(setting.value, dict) else None
+    if not raw:
+        return None
+    media = await session.get(MediaFile, uuid.UUID(str(raw)))
+    return media if media is not None and media.status == MediaStatus.READY else None
+
+
+def _media_url(media: MediaFile | None) -> str | None:
+    if media is None:
+        return None
+    return get_storage().presign_get(
+        media.key,
+        content_type=media.mime_type,
+        disposition="inline",
+        expires=get_settings().media_download_url_ttl_seconds,
+    )
+
+
+async def document_url(session: AsyncSession) -> str | None:
+    return _media_url(await _document_media(session))
+
+
+async def get_document(session: AsyncSession) -> CertificateDocument:
+    media = await _document_media(session)
+    return CertificateDocument(image_id=media.id if media else None, image_url=_media_url(media))
+
+
+async def set_document(
+    session: AsyncSession, principal: Principal, data: DocumentIn
+) -> CertificateDocument:
+    if data.image_id is not None:
+        media = await session.get(MediaFile, data.image_id)
+        if media is None or media.status != MediaStatus.READY:
+            raise NotFound("MEDIA_NOT_FOUND", "File not found")
+        if media.purpose != MediaPurpose.CERTIFICATE_IMAGE:
+            raise BadRequest("MEDIA_WRONG_PURPOSE", "This file cannot be used here")
+    before = await _document_media(session)
+    value = {"image_id": str(data.image_id) if data.image_id else None}
+    await session.execute(
+        insert(CenterSetting)
+        .values(key=DOCUMENT_KEY, value=value, updated_by=principal.id)
+        .on_conflict_do_update(
+            index_elements=[CenterSetting.key],
+            set_={"value": value, "updated_by": principal.id, "updated_at": func.now()},
+        )
+    )
+    record_audit(
+        session,
+        actor_id=principal.id,
+        action="certificate.document",
+        entity_type="center_setting",
+        entity_id=DOCUMENT_KEY,
+        changes={"before": {"image_id": str(before.id) if before else None}, "after": value},
+    )
+    await session.commit()
+    return await get_document(session)
+
+
 def _score(homework: float | None, quizzes: float | None) -> float | None:
     parts = [p for p in (homework, quizzes) if p is not None]
     return round(sum(parts) / len(parts), 1) if parts else None
@@ -115,6 +183,7 @@ async def _outs(session: AsyncSession, certs: Sequence[Certificate]) -> list[Cer
         if ids
         else {}
     )
+    document = await document_url(session) if certs else None
 
     def brief(uid: uuid.UUID | None) -> PersonBrief | None:
         user = people.get(uid) if uid else None
@@ -129,6 +198,7 @@ async def _outs(session: AsyncSession, certs: Sequence[Certificate]) -> list[Cer
             course_title=c.course_title,
             group_id=c.group_id,
             group_name=c.group_name,
+            teacher_name=c.teacher_name,
             attendance_percent=c.attendance_percent,
             score_percent=c.score_percent,
             manual=c.manual,
@@ -136,6 +206,7 @@ async def _outs(session: AsyncSession, certs: Sequence[Certificate]) -> list[Cer
             issued_by=brief(c.issued_by),
             revoked_at=c.revoked_at,
             revoke_reason=c.revoke_reason,
+            document_url=document,
         )
         for c in certs
     ]
@@ -204,6 +275,7 @@ async def issue(
     if group.status not in ISSUABLE:
         raise Conflict("GROUP_ARCHIVED", "Certificates cannot be issued for an archived group")
     course = await session.get(Course, group.course_id)
+    teacher = await session.get(User, group.teacher_id)
     rules = await get_rules(session)
     wanted = list(dict.fromkeys(data.student_ids))
     members = {
@@ -247,6 +319,7 @@ async def issue(
             student_name=student.full_name,
             course_title=course.title if course else "",
             group_name=group.name,
+            teacher_name=teacher.full_name if teacher else None,
             attendance_percent=attendance,
             score_percent=score,
             manual=not ok,
@@ -354,6 +427,8 @@ async def verify(session: AsyncSession, code: str) -> VerifyOut:
         student_name=cert.student_name,
         course_title=cert.course_title,
         group_name=cert.group_name,
+        teacher_name=cert.teacher_name,
         issued_at=cert.issued_at,
         revoked=cert.revoked_at is not None,
+        document_url=await document_url(session),
     )

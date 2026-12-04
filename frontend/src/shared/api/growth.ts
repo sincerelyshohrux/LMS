@@ -4,6 +4,7 @@ import { api } from './client'
 import type {
   Certificate,
   CertificateCheck,
+  CertificateDocument,
   CertificateRules,
   GroupCertificates,
   IssueResult,
@@ -137,6 +138,23 @@ export function useSetCertificateRules() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (data: CertificateRules) => (await api.put<CertificateRules>('/certificates/rules', data)).data,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['certificates'] }),
+  })
+}
+
+export function useCertificateDocument(enabled: boolean) {
+  return useQuery({
+    queryKey: ['certificates', 'document'],
+    queryFn: async () => (await api.get<CertificateDocument>('/certificates/document')).data,
+    enabled,
+  })
+}
+
+export function useSetCertificateDocument() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (imageId: string | null) =>
+      (await api.put<CertificateDocument>('/certificates/document', { image_id: imageId })).data,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['certificates'] }),
   })
 }

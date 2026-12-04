@@ -22,6 +22,7 @@ class CertificateOut(BaseModel):
     course_title: str
     group_id: uuid.UUID
     group_name: str
+    teacher_name: str | None
     attendance_percent: float | None
     score_percent: float | None
     manual: bool
@@ -29,6 +30,18 @@ class CertificateOut(BaseModel):
     issued_by: PersonBrief | None
     revoked_at: dt.datetime | None
     revoke_reason: str | None
+    document_url: str | None
+
+
+class CertificateDocument(BaseModel):
+    """The centre's own licence/accreditation picture shown on every certificate."""
+
+    image_id: uuid.UUID | None = None
+    image_url: str | None = None
+
+
+class DocumentIn(BaseModel):
+    image_id: uuid.UUID | None
 
 
 class Candidate(BaseModel):
@@ -74,5 +87,8 @@ class VerifyOut(BaseModel):
     student_name: str
     course_title: str
     group_name: str
+    teacher_name: str | None
     issued_at: dt.datetime
     revoked: bool
+    # The centre's own licence or accreditation picture printed next to the QR code.
+    document_url: str | None

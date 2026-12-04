@@ -8,6 +8,7 @@ from app.modules.access.models import UserType
 from tests.conftest import Actors, MakeUser, bearer, login
 from tests.test_assignments import _assignment, _submit
 from tests.test_assignments import _setup as assignments_setup
+from tests.test_media import PNG, _complete, _upload
 from tests.test_phase14 import _mark
 
 API = "/api/v1"
@@ -181,6 +182,7 @@ async def test_certificates(
     v = await client.get(f"{API}/certificates/verify/{code.lower().replace('-', '')}")
     assert v.status_code == 200, v.text
     assert v.json()["valid"] is True and v.json()["student_name"] == "Ali"
+    assert v.json()["teacher_name"] and v.json()["document_url"] is None
     assert "student_id" not in v.json() and "id" not in v.json()
     assert (await client.get(f"{API}/certificates/verify/IM-0000-0000")).status_code == 404
 
@@ -238,3 +240,64 @@ async def test_error_monitoring(client: AsyncClient, actors: Actors) -> None:
     assert entries[0]["source"] == "client"
     assert entries[0]["path"] == "/students/123/progress"  # no query string, no fragment
     assert "998901234567" not in str(entries)
+
+
+async def test_certificate_document(client: AsyncClient, actors: Actors) -> None:
+    """The centre's licence picture: only certificate.manage uploads and sets it."""
+    url = f"{API}/certificates/document"
+    assert (await client.get(url, headers=bearer(actors.admin))).json() == {
+        "image_id": None,
+        "image_url": None,
+    }
+    teacher = await client.post(
+        f"{API}/media/uploads",
+        headers=bearer(actors.teacher),
+        json={
+            "filename": "a.png",
+            "mime_type": "image/png",
+            "size": 10,
+            "purpose": "certificate_image",
+        },
+    )
+    assert teacher.status_code == 403
+    pdf = await client.post(
+        f"{API}/media/uploads",
+        headers=bearer(actors.admin),
+        json={
+            "filename": "a.pdf",
+            "mime_type": "application/pdf",
+            "size": 10,
+            "purpose": "certificate_image",
+        },
+    )
+    assert pdf.json()["error"]["code"] == "MEDIA_TYPE_NOT_ALLOWED"
+
+    image = await _upload(
+        client,
+        actors.admin,
+        PNG,
+        name="litsenziya.png",
+        mime="image/png",
+        purpose="certificate_image",
+    )
+    assert (await _complete(client, actors.admin, image)).status_code == 200
+    reward = await _upload(
+        client, actors.admin, PNG, name="r.png", mime="image/png", purpose="reward_image"
+    )
+    await _complete(client, actors.admin, reward)
+    wrong = await client.put(
+        url, headers=bearer(actors.admin), json={"image_id": reward["media"]["id"]}
+    )
+    assert wrong.json()["error"]["code"] == "MEDIA_WRONG_PURPOSE"
+    forbidden = await client.put(
+        url, headers=bearer(actors.teacher), json={"image_id": image["media"]["id"]}
+    )
+    assert forbidden.status_code == 403
+
+    r = await client.put(url, headers=bearer(actors.admin), json={"image_id": image["media"]["id"]})
+    assert r.status_code == 200, r.text
+    assert (
+        r.json()["image_id"] == image["media"]["id"] and "X-Amz-Signature" in r.json()["image_url"]
+    )
+    cleared = await client.put(url, headers=bearer(actors.admin), json={"image_id": None})
+    assert cleared.json() == {"image_id": None, "image_url": None}

@@ -1,4 +1,4 @@
-import { BadgeCheck, Search, ShieldX } from 'lucide-react'
+import { BadgeCheck, Printer, Search, ShieldX } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -8,11 +8,15 @@ import { useVerifyCertificate } from '@/shared/api/growth'
 import { LanguageSwitch } from '@/shared/components/LanguageSwitch'
 import { ThemeToggle } from '@/shared/components/ThemeToggle'
 import { errorMessage } from '@/shared/i18n'
-import { formatDate } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Card, Field, Input, Skeleton } from '@/shared/ui/primitives'
 
-/** Public page: anyone can check that a certificate code is real. No login needed. */
+import { CertificateDesign } from './CertificateDesign'
+
+/**
+ * Public page: anyone can check that a certificate code is real and see its online version
+ * (the QR code on a printed certificate opens this page). No login needed.
+ */
 export function VerifyPage() {
   const { t } = useTranslation()
   const { code = '' } = useParams()
@@ -72,37 +76,28 @@ export function VerifyPage() {
             {errorMessage(check.error)}
           </Card>
         )}
-        {check.data && (
-          <Card glass className="grid gap-3 p-5" role="status">
-            <div className="flex items-center gap-3">
-              {check.data.valid ? (
-                <BadgeCheck className="size-9 shrink-0 text-success" aria-hidden />
-              ) : (
-                <ShieldX className="size-9 shrink-0 text-danger" aria-hidden />
-              )}
-              <p className={check.data.valid ? 'font-semibold text-success' : 'font-semibold text-danger'}>
-                {check.data.valid ? t('certificates.valid') : t('certificates.revokedNote')}
-              </p>
-            </div>
-            <dl className="grid gap-2 text-sm">
-              <Row label={t('certificates.awardedTo')} value={check.data.student_name} />
-              <Row label={t('leads.course')} value={check.data.course_title} />
-              <Row label={t('certificates.group')} value={check.data.group_name} />
-              <Row label={t('certificates.issuedAt')} value={formatDate(check.data.issued_at)} />
-              <Row label={t('certificates.code')} value={check.data.code} />
-            </dl>
-          </Card>
-        )}
       </main>
-    </div>
-  )
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4 border-b border-border/50 pb-1.5">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-right font-medium">{value}</dd>
+      {check.data && (
+        <section className="mx-auto grid max-w-[1200px] gap-4 px-4 pb-12">
+          <Card glass className="no-print mx-auto flex w-full max-w-lg flex-wrap items-center gap-3 p-4" role="status">
+            {check.data.valid ? (
+              <BadgeCheck className="size-8 shrink-0 text-success" aria-hidden />
+            ) : (
+              <ShieldX className="size-8 shrink-0 text-danger" aria-hidden />
+            )}
+            <p className={`flex-1 font-semibold ${check.data.valid ? 'text-success' : 'text-danger'}`}>
+              {check.data.valid ? t('certificates.valid') : t('certificates.revokedNote')}
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => window.print()}>
+              <Printer className="size-4" /> {t('progress.print')}
+            </Button>
+          </Card>
+          <div className="print-area">
+            <style>{'@media print { @page { size: A4 landscape; margin: 0 } }'}</style>
+            <CertificateDesign cert={check.data} />
+          </div>
+        </section>
+      )}
     </div>
   )
 }

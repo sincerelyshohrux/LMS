@@ -292,7 +292,12 @@ export interface MyLesson {
 // ---------------------------------------------------------------------------
 
 export type MediaPurpose =
-  'lesson_video' | 'lesson_material' | 'assignment_attachment' | 'submission_file' | 'reward_image'
+  | 'lesson_video'
+  | 'lesson_material'
+  | 'assignment_attachment'
+  | 'submission_file'
+  | 'reward_image'
+  | 'certificate_image'
 
 export interface MediaFile {
   id: UUID
@@ -953,6 +958,7 @@ export interface Certificate {
   course_title: string
   group_id: UUID
   group_name: string
+  teacher_name: string | null
   attendance_percent: number | null
   score_percent: number | null
   manual: boolean
@@ -960,6 +966,13 @@ export interface Certificate {
   issued_by: PersonBrief | null
   revoked_at: string | null
   revoke_reason: string | null
+  document_url: string | null
+}
+
+/** The centre's licence picture printed next to the QR code on every certificate. */
+export interface CertificateDocument {
+  image_id: UUID | null
+  image_url: string | null
 }
 
 export interface CertificateCandidate {
@@ -987,6 +1000,8 @@ export interface CertificateCheck {
   student_name: string
   course_title: string
   group_name: string
+  teacher_name: string | null
   issued_at: string
   revoked: boolean
+  document_url: string | null
 }

@@ -85,7 +85,7 @@ def _rules(purpose: str) -> tuple[list[str], int]:
     settings = get_settings()
     if purpose == MediaPurpose.LESSON_VIDEO:
         return settings.media_video_types, settings.media_video_max_bytes
-    if purpose == MediaPurpose.REWARD_IMAGE:
+    if purpose in (MediaPurpose.REWARD_IMAGE, MediaPurpose.CERTIFICATE_IMAGE):
         return settings.media_image_types, settings.media_image_max_bytes
     return settings.media_material_types, settings.media_material_max_bytes
 
@@ -106,8 +106,11 @@ async def create_upload(
     # Students upload only their own submission files; staff need media.upload for the rest.
     if principal.user.is_student != (data.purpose == "submission_file"):
         raise Forbidden("PERMISSION_DENIED", "You cannot upload this kind of file")
-    # Prize pictures belong to whoever runs the rewards shop, not to course authors.
-    needed = "reward.manage" if data.purpose == "reward_image" else "media.upload"
+    # Prize pictures belong to whoever runs the rewards shop, the centre's licence picture
+    # on certificates to whoever manages certificates; not to course authors.
+    needed = {"reward_image": "reward.manage", "certificate_image": "certificate.manage"}.get(
+        data.purpose, "media.upload"
+    )
     if not principal.user.is_student and not principal.has(needed):
         raise Forbidden("PERMISSION_DENIED", f"Missing permission: {needed}")
     allowed, max_bytes = _rules(data.purpose)

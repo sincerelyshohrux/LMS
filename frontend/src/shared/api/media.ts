@@ -18,15 +18,18 @@ const DOCUMENTS = {
   maxBytes: 50 * 1024 ** 2,
 }
 
+const IMAGES = {
+  types: ['image/png', 'image/jpeg', 'image/webp'],
+  accept: 'image/png,image/jpeg,image/webp',
+  maxBytes: 5 * 1024 ** 2,
+}
+
 export const MEDIA_RULES: Record<MediaPurpose, { types: string[]; accept: string; maxBytes: number }> = {
   lesson_material: DOCUMENTS,
   assignment_attachment: DOCUMENTS,
   submission_file: DOCUMENTS,
-  reward_image: {
-    types: ['image/png', 'image/jpeg', 'image/webp'],
-    accept: 'image/png,image/jpeg,image/webp',
-    maxBytes: 5 * 1024 ** 2,
-  },
+  reward_image: IMAGES,
+  certificate_image: IMAGES,
   lesson_video: {
     types: ['video/mp4', 'video/webm'],
     accept: 'video/mp4,video/webm',

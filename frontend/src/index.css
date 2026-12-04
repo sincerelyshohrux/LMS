@@ -198,22 +198,48 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-.prose-lms > * + * { margin-top: 0.9em; }
-.prose-lms h1, .prose-lms h2, .prose-lms h3 {
+.prose-lms > * + * {
+  margin-top: 0.9em;
+}
+.prose-lms h1,
+.prose-lms h2,
+.prose-lms h3 {
   font-family: var(--font-display);
   font-weight: 600;
   line-height: 1.25;
   margin-top: 1.4em;
 }
-.prose-lms > :first-child { margin-top: 0; }
-.prose-lms h1 { font-size: 1.6rem; }
-.prose-lms h2 { font-size: 1.3rem; }
-.prose-lms h3 { font-size: 1.1rem; }
-.prose-lms ul { list-style: disc; padding-left: 1.4em; }
-.prose-lms ol { list-style: decimal; padding-left: 1.4em; }
-.prose-lms li + li { margin-top: 0.3em; }
-.prose-lms a { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 3px; }
-.prose-lms strong { font-weight: 600; }
+.prose-lms > :first-child {
+  margin-top: 0;
+}
+.prose-lms h1 {
+  font-size: 1.6rem;
+}
+.prose-lms h2 {
+  font-size: 1.3rem;
+}
+.prose-lms h3 {
+  font-size: 1.1rem;
+}
+.prose-lms ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.prose-lms ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.prose-lms li + li {
+  margin-top: 0.3em;
+}
+.prose-lms a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose-lms strong {
+  font-weight: 600;
+}
 .prose-lms blockquote {
   border-left: 3px solid hsl(var(--primary) / 0.5);
   padding-left: 1em;
@@ -233,11 +259,29 @@
   padding: 0.9em 1em;
   overflow-x: auto;
 }
-.prose-lms pre code { background: none; padding: 0; font-size: 0.85em; }
-.prose-lms table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
-.prose-lms th, .prose-lms td { border: 1px solid hsl(var(--border)); padding: 0.4em 0.6em; text-align: left; }
-.prose-lms img { max-width: 100%; border-radius: 0.75rem; }
-.prose-lms hr { border-color: hsl(var(--border)); }
+.prose-lms pre code {
+  background: none;
+  padding: 0;
+  font-size: 0.85em;
+}
+.prose-lms table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+.prose-lms th,
+.prose-lms td {
+  border: 1px solid hsl(var(--border));
+  padding: 0.4em 0.6em;
+  text-align: left;
+}
+.prose-lms img {
+  max-width: 100%;
+  border-radius: 0.75rem;
+}
+.prose-lms hr {
+  border-color: hsl(var(--border));
+}
 
 /* Printing (progress reports, certificates): only the printable area, on white paper. */
 @media print {
@@ -268,5 +312,19 @@
   .no-print,
   .aurora {
     display: none !important;
+  }
+}
+
+/* Certificates keep their colours on paper and print at full A4 landscape size. */
+.certificate-sheet {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@media print {
+  .certificate-sheet {
+    height: 794px !important;
+  }
+  .certificate-sheet > article {
+    transform: none !important;
   }
 }

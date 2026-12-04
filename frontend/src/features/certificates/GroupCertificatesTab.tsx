@@ -1,20 +1,24 @@
-import { Award, Ban, ExternalLink, Settings2 } from 'lucide-react'
+import { Award, Ban, ExternalLink, FileBadge, Settings2, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
+import { UploadButton } from '@/features/media/UploadButton'
 import {
+  useCertificateDocument,
   useGroupCertificates,
   useIssueCertificates,
   useRevokeCertificate,
+  useSetCertificateDocument,
   useSetCertificateRules,
 } from '@/shared/api/growth'
+import { MEDIA_RULES } from '@/shared/api/media'
 import type { CertificateCandidate, CertificateRules } from '@/shared/api/types'
 import { useAuth } from '@/shared/auth/AuthProvider'
 import { DataState } from '@/shared/components/DataState'
 import { errorMessage } from '@/shared/i18n'
-import { formatDate } from '@/shared/lib/utils'
+import { formatBytes, formatDate } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import { Dialog } from '@/shared/ui/dialog'
 import { Badge, Card, Input, Label, Switch, Table, Td, Th } from '@/shared/ui/primitives'
@@ -315,6 +319,57 @@ function RulesDialog({
           />
         </label>
       </form>
+      <DocumentSection enabled={open} />
     </Dialog>
+  )
+}
+
+/** The centre's licence picture: saved right away, printed next to the QR on every certificate. */
+function DocumentSection({ enabled }: { enabled: boolean }) {
+  const { t } = useTranslation()
+  const doc = useCertificateDocument(enabled)
+  const save = useSetCertificateDocument()
+  const url = doc.data?.image_url
+
+  function set(imageId: string | null) {
+    save.mutate(imageId, {
+      onSuccess: () => toast.success(t('certificates.document.saved')),
+      onError: (err) => toast.error(errorMessage(err)),
+    })
+  }
+
+  return (
+    <div className="mt-5 grid gap-2 border-t border-border/70 pt-4">
+      <Label>{t('certificates.document.title')}</Label>
+      <div className="flex items-center gap-3">
+        <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-surface-2 p-1">
+          {url ? (
+            <img src={url} alt={t('certificates.document.title')} className="block size-full object-contain" />
+          ) : (
+            <FileBadge className="size-8 text-muted" aria-hidden />
+          )}
+        </div>
+        <div className="grid gap-2">
+          <UploadButton purpose="certificate_image" onUploaded={(media) => set(media.id)}>
+            {url ? t('certificates.document.replace') : t('certificates.document.upload')}
+          </UploadButton>
+          {url && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="w-fit"
+              loading={save.isPending}
+              onClick={() => set(null)}
+            >
+              <Trash2 /> {t('certificates.document.remove')}
+            </Button>
+          )}
+          <p className="text-xs text-muted">
+            {t('certificates.document.hint', { max: formatBytes(MEDIA_RULES.certificate_image.maxBytes) })}
+          </p>
+        </div>
+      </div>
+    </div>
   )
 }
